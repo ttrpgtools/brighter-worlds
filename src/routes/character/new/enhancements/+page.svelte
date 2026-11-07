@@ -7,6 +7,8 @@
     creationGroups,
     improveItem,
     validateCreationSelections,
+    defaultImprovementTarget,
+    improvementNeedsDescription,
     type CreationSelection,
   } from '$lib/data/character-creation';
   import { enhancementManager } from '$lib/data/table-manager';
@@ -24,10 +26,7 @@
               type: table.type,
               name: '',
               desc: '',
-              target:
-                builder.sheet.calling?.id === 'calling-artificer' && index === 0
-                  ? builder.sheet.equipment?.[2]?.id
-                  : '',
+              target: defaultImprovementTarget(builder.sheet, index),
               note: '',
             }))
           : [],
@@ -39,6 +38,9 @@
   let choices = $derived(
     groups
       .flatMap(({ table }) => selected[table.id] ?? [])
+      .map((s) =>
+        s.type === 'improvement' && !improvementNeedsDescription(s.name) ? { ...s, note: '' } : s,
+      )
       .map((s) =>
         s.name === 'Weapon of Faith' && s.table === 'rt-devoted-boons'
           ? { ...s, grant: faithImprovement }
@@ -112,28 +114,36 @@
             {#if selection.name}<p class="text-sm">
                 {table.options.find((o) => o.name === selection.name)?.desc}
               </p>{/if}
-            <label class="flex flex-col gap-2"
-              >Apply to
-              <select
-                bind:value={selection.target}
-                disabled={builder.sheet.calling?.id === 'calling-artificer' && index === 0}
-                class={controlClass}
-              >
-                <option value="">Choose an item</option>
-                {#each builder.sheet.equipment ?? [] as item (item.id)}<option value={item.id}
-                    >{item.name}</option
-                  >{/each}
-              </select>
-            </label>
-            <label class="flex flex-col gap-2"
-              >Describe its effect or special quality
-              <input
-                type="text"
-                bind:value={selection.note}
-                placeholder="Required for Ward, Locomoting, Detecting, or Special"
-                class={controlClass}
-              />
-            </label>
+            {#if (builder.sheet.equipment?.length ?? 0) === 1 || (builder.sheet.calling?.id === 'calling-artificer' && index === 0)}
+              <p>
+                Applies to <strong
+                  >{builder.sheet.equipment?.find((item) => item.id === selection.target)
+                    ?.name}</strong
+                >
+              </p>
+            {:else}<label class="flex flex-col gap-2"
+                >Apply to
+                <select
+                  bind:value={selection.target}
+                  disabled={builder.sheet.calling?.id === 'calling-artificer' && index === 0}
+                  class={controlClass}
+                >
+                  <option value="">Choose an item</option>
+                  {#each builder.sheet.equipment ?? [] as item (item.id)}<option value={item.id}
+                      >{item.name}</option
+                    >{/each}
+                </select>
+              </label>{/if}
+            {#if improvementNeedsDescription(selection.name)}<label class="flex flex-col gap-2"
+                >Describe its effect or special quality
+                <input
+                  type="text"
+                  required
+                  bind:value={selection.note}
+                  placeholder="Describe the specific effect"
+                  class={controlClass}
+                />
+              </label>{/if}
           </div>
         {/each}
         <div class="w-full max-w-md space-y-2">
@@ -141,7 +151,7 @@
             <p>
               <strong>{item.name}</strong>{#if item.damage}: d{item.damage} damage{/if}{#if item.armor}:
                 {item.armor} Armor{/if}{#if item.quantity}: quantity {item.quantity}{/if}{#if item.bulky}
-                (bulky){/if}
+                {' '}(bulky){/if}
             </p>
           {/each}
           <p class="text-sm">

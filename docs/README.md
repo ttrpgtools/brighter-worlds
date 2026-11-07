@@ -1,9 +1,11 @@
 # Documentation
 
-This directory contains public documentation for product behavior, data contracts and codebase maintenance.
+This directory documents implemented product behavior, current data contracts and codebase maintenance.
 
 ## Sheets and storage
 
+- [Creating characters](character-creation.md): storage selection, suggested names and Calling-specific choices.
+- [Creating companions](companion-creation.md): independent animal companions and familiars, local/account saving and deferred setup.
 - [Sheet format](sheet-format.md): portable documents, schemas, identities and compatibility fixtures.
 - [Storage recovery](storage-recovery.md): browser persistence, migration and recovery behavior.
 - [Backups and restore](backups.md): portable files, game data and private recovery archives.
@@ -22,4 +24,4 @@ Keep product instructions, architecture, data/API contracts, code organization a
 
 Keep infrastructure inventories, operational runbooks, rollout execution records, dated audits and internal task plans under `private/docs/`. The existing `private/` directory is Git-ignored. Public documentation must stand on its own without links into that directory. Avoid recording credentials in documentation, including private notes.
 
-Keep current behavior separate from dated execution evidence. Document repeatable verification commands publicly; retain environment-specific results and remaining operational gates in the private notes.
+Keep proposals, future feature plans, speculative contracts and their supporting research outside the public repository. Store them in Git-ignored `private/docs/` or Mux until the functionality exists in the codebase. Public documentation should describe current behavior and repeatable verification commands; keep dated execution evidence and environment-specific results private.

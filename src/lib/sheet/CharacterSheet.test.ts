@@ -45,7 +45,8 @@ vi.mock('./Roller.svelte', () => ({ default: view.capture('roller') }));
 vi.mock('./Calling.svelte', () => ({ default: view.capture('calling') }));
 vi.mock('./Name.svelte', () => ({ default: view.empty }));
 vi.mock('./Grit.svelte', () => ({ default: view.empty }));
-vi.mock('./Attribute.svelte', () => ({ default: view.empty }));
+vi.mock('./Attribute.svelte', () => ({ default: view.capture('attribute') }));
+vi.mock('./CompanionBacklinks.svelte', () => ({ default: view.capture('backlinks') }));
 vi.mock('./Equipment.svelte', () => ({ default: view.empty }));
 vi.mock('./Magic.svelte', () => ({ default: view.empty }));
 vi.mock('./Statuses.svelte', () => ({ default: view.empty }));
@@ -89,6 +90,32 @@ function open(owner: string | null = 'A') {
   void result.body;
   return result;
 }
+
+it('keeps companion Grit independent from WIL edits and provides return navigation in the same account', () => {
+  view.controller.sheet.update((hero: any) => ({
+    ...hero,
+    calling: { id: 'calling-animal', name: 'Companion' },
+    grit: { current: 3, max: 5 },
+  }));
+  open();
+  view.props.attribute.onmaxchange('wil', 6, 8);
+  expect(get(view.controller.sheet)).toMatchObject({ grit: { current: 3, max: 5 } });
+  expect(view.props.calling.companionNavigation).toBeTypeOf('function');
+  expect(view.props.backlinks).toBeUndefined();
+});
+
+it('still applies adventurer Grit increases and uses the ownerless companion URL', () => {
+  view.controller.sheet.update((hero: any) => ({
+    ...hero,
+    calling: { id: 'calling-witch', name: 'Witch' },
+    grit: { current: 3, max: 5 },
+  }));
+  open();
+  view.props.attribute.onmaxchange('wil', 6, 8);
+  expect(get(view.controller.sheet)).toMatchObject({ grit: { current: 3, max: 6 } });
+  expect(view.props.calling.companionHref('pip')).toBe('/account/character/pip');
+  expect(view.props.backlinks).toBeUndefined();
+});
 
 it.each([{ dice: [8] as DieValue[] }, { dice: getEnhanced(8) }, { dice: getImpaired() }])(
   'routes Calling dice %j with the ability label and sharing preferences',

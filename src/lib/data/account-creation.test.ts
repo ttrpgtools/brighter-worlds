@@ -9,6 +9,8 @@ import type { AccountSession } from './account-session';
 import fixture from './sheet-format/fixtures/sheet-v1.json';
 import { hydrateSheet } from './sheet-format/codec';
 import type { SheetDocumentV1 } from './sheet-format/types';
+import { buildCompanion } from './character-creation';
+import { callingManager } from './calling-manager';
 beforeEach(() => clear(sheetDatabase));
 afterEach(() => vi.unstubAllGlobals());
 function setup() {
@@ -51,7 +53,7 @@ it('creates one durable account group without creating duplicate local character
   const fetcher = vi.fn();
   vi.stubGlobal('fetch', fetcher);
   const href = await createAccountCharacters('owner-A', api.root, [api.companion], api.session);
-  expect(href).toBe('/character/hero_01?account=owner-A');
+  expect(href).toBe('/account/character/hero_01');
   expect(fetcher).not.toHaveBeenCalled();
   const rows = await entries<string, any>(sheetDatabase);
   expect(rows).toHaveLength(2);
@@ -75,6 +77,22 @@ it('rejects an account change or missing companion before storing the creation g
     createAccountCharacters('owner-A', api.root, [api.companion], api.session),
   ).rejects.toThrow('account changed');
   expect(await entries(sheetDatabase)).toEqual([]);
+});
+it('stores an independent companion as one owner-scoped account character', async () => {
+  const api = setup();
+  const companion = newCharacter(
+    buildCompanion(callingManager.getById('calling-animal')!, 'Bear', ['Big', 'Fast', 'Clever']),
+  );
+  await createAccountCharacters('owner-A', companion, [], api.session);
+  const rows = await entries<string, any>(sheetDatabase);
+  expect(rows).toHaveLength(1);
+  expect(rows[0][0]).toBe(accountKey('owner-A', companion.id));
+  expect(rows[0][1].character.calling.id).toBe('calling-animal');
+  expect(
+    rows[0][1].character.abilities.some(
+      (ability: { companionSheetId?: string }) => ability.companionSheetId,
+    ),
+  ).toBe(false);
 });
 it('rolls back the entire new group on a cache collision without replacing the existing draft', async () => {
   const api = setup();

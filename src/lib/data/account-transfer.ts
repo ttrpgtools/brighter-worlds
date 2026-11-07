@@ -211,7 +211,7 @@ export async function saveOnlineSelection(
     promoted,
     copied: receipt.copied,
     complete,
-    href: accountHref(owner, new Map(receipt.map).get(selection.bundle.roots[0])!),
+    href: accountHref(new Map(receipt.map).get(selection.bundle.roots[0])!),
   };
 }
 export async function keepAccountLocally(owner: string, id: string, current?: Character) {

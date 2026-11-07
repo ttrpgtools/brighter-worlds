@@ -103,7 +103,16 @@ describe('creation validation and catalogue isolation', () => {
 });
 
 describe('companion and form Perks', () => {
-  it('applies Familiar Attributes, derived Grit, natural attack and Armor', () => {
+  it('gives an Invertebrate Clever animal companion five Grit and d8 WIL', () => {
+    const c = buildCompanion(callingManager.getById('calling-animal')!, 'Pip', [
+      'Invertebrate',
+      'Clever',
+      'Perceptive',
+    ]);
+    expect(c.grit).toEqual({ current: 5, max: 5 });
+    expect(c.wil).toEqual({ current: 8, max: 8 });
+  });
+  it('applies Familiar Attributes, fixed base Grit, natural attack and Armor', () => {
     const c = buildCompanion(
       callingManager.getById('calling-witch-familiar')!,
       'Pip',
@@ -114,19 +123,19 @@ describe('companion and form Perks', () => {
       str: { current: 6, max: 6 },
       dex: { current: 6, max: 6 },
       wil: { current: 4, max: 4 },
-      grit: { current: 2, max: 2 },
+      grit: { current: 1, max: 1 },
     });
     expect(c.equipment!.find((i) => i.name === 'Attack')!.damage).toBe(6);
     expect(c.equipment!.find((i) => i.name === 'Natural Armor')!.armor).toBe(1);
     expect(c.abilities!.some((a) => a.type === 'advanced')).toBe(false);
   });
-  it('combines explicit Grit bonuses with DEX/WIL increases', () => {
+  it('applies explicit Grit bonuses without adventurer DEX/WIL increases', () => {
     const c = buildCompanion(callingManager.getById('calling-animal')!, 'Nim', [
       'Fast',
       'Clever',
       'Tiny',
     ]);
-    expect(c.grit!.max).toBe(7);
+    expect(c.grit!.max).toBe(5);
     expect(c.dex!.max).toBe(8);
     expect(c.wil!.max).toBe(8);
   });

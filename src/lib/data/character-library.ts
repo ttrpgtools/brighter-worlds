@@ -51,7 +51,7 @@ export function characterEntries(
       key: `account:${owner}:${id}`,
       id,
       storage: 'account',
-      href: accountHref(owner, id),
+      href: accountHref(id),
       name: row?.character.name ?? item?.meta?.name ?? '',
       calling: row?.character.calling.name ?? item?.meta?.calling ?? '',
       str: row?.character.str.max,

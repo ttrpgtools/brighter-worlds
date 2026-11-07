@@ -4,6 +4,6 @@
   let { data }: { data: PageData } = $props();
 </script>
 
-{#key `${data.owner ?? 'local'}:${data.id}`}
+{#key `local:${data.id}`}
   <CharacterRoute {data} />
 {/key}

@@ -10,8 +10,9 @@ export function gritAfterMaximumChange(
   attr: Attr,
   previous: DieValue,
   next: DieValue,
+  rule: 'character' | 'companion' = 'character',
 ): Attribute {
-  if (attr === 'str' || previous === next) return grit;
+  if (rule === 'companion' || attr === 'str' || previous === next) return grit;
   const max = Math.max(0, grit.max + (next - previous) / 2);
   return { max, current: Math.min(grit.current, max) };
 }

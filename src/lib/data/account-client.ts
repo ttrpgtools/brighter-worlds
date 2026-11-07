@@ -72,5 +72,4 @@ export function accountClient(owner: string, fetcher: typeof fetch = fetch) {
   };
 }
 export type AccountClient = ReturnType<typeof accountClient>;
-export const accountHref = (owner: string, id: string) =>
-  `/character/${encodeURIComponent(id)}?account=${encodeURIComponent(owner)}`;
+export const accountHref = (id: string) => `/account/character/${encodeURIComponent(id)}`;

@@ -3,8 +3,9 @@ import { isHttpError, isRedirect, json, type Handle } from '@sveltejs/kit';
 import { building } from '$app/environment';
 
 export const handle: Handle = async ({ event, resolve }) => {
-  // Public reference pages are prerendered without cookies, query strings or service RPCs.
-  if (building) return resolve(event);
+  // Development also prerenders Arcana, where SvelteKit disallows URL query access.
+  // Match the static production response: no cookies, auth completion or service RPCs.
+  if (building || /^\/arcana\/?$/.test(event.url.pathname)) return resolve(event);
   event.locals.ankhCookies = new Map();
   event.locals.permissions = new Set();
   const path = event.url.pathname;

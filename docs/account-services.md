@@ -42,6 +42,8 @@ Ordinary HTTP(S) image references remain supported. **Local `bundle-asset` refer
 
 Mutations require `application/json` and reject foreign Origin/Sec-Fetch-Site requests. Stable errors include `invalid_request`/`invalid_sheet` (400), `sign_in_required` (401), `application_access_denied` (401/403), `not_found` (404), `exists` or `conflict` (409, conflict includes currentVersion), `payload_too_large` (413), `json_required` (415), `unresolved_images` (422), `storage_quota` (507), and auth/access/storage unavailability (503, retryable). RPC details are not returned. Conflicts are never retried using a freshly fetched version; successful empty libraries are not synthesized on outages. The sync client reconciles lost write responses against the exact pending document rather than blindly overwriting.
 
+The `/arcana` reference page is prerendered. Its server hook bypasses account verification and login-completion query processing both during builds and local development, so its content does not depend on cookies, query parameters or account services. The account menu checks identity separately through `/api/session`.
+
 ## Validation
 
 Automated tests exercise healthy unauthenticated local routes, auth outages, missing/expired/foreign access decisions, account denial with refreshed cookies, guest rejection, fresh per-request checks, root/dev/local login targets, unsafe returns, the one permitted empty-ticket retry, completion rotation/retry, denied-account logout, public prerendering, streamed-body/schema rejection, client ownership rejection, account isolation, pagination and versioned storage outcomes.

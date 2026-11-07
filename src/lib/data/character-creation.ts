@@ -25,6 +25,24 @@ export interface CreationSelection extends CallingEnhancement {
   note?: string;
   grant?: string;
 }
+export function setFlyingPerk(
+  selected: CallingEnhancement[],
+  options: { name: string; desc: string }[],
+  enabled: boolean,
+): CallingEnhancement[] {
+  if (!enabled) return selected.filter((perk) => perk.name !== 'Flying');
+  if (selected.some((perk) => perk.name === 'Flying')) return selected;
+  const flying = options.find((perk) => perk.name === 'Flying');
+  requireCreation(flying, 'The Flying Perk is unavailable.');
+  return [...selected, { ...flying, type: 'perk' }];
+}
+export const improvementNeedsDescription = (name: string) =>
+  ['Ward', 'Locomoting', 'Detecting', 'Special'].includes(name);
+export function defaultImprovementTarget(draft: CreationDraft, index: number) {
+  if (draft.calling?.id === 'calling-artificer' && index === 0)
+    return draft.equipment?.[2]?.id ?? '';
+  return draft.equipment?.length === 1 ? draft.equipment[0].id : '';
+}
 const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
@@ -108,7 +126,7 @@ export function validateCreationSelections(
           draft.equipment?.some((e) => e.id === selection.target),
           'Assign each Improvement to an item.',
         );
-        if (['Ward', 'Locomoting', 'Detecting', 'Special'].includes(selection.name))
+        if (improvementNeedsDescription(selection.name))
           requireCreation(selection.note?.trim(), `Describe the ${selection.name} Improvement.`);
       }
       if (table.id === 'rt-devoted-boons' && selection.name === 'Weapon of Faith')
@@ -147,7 +165,12 @@ export function improveItem(original: Item, selections: CreationSelection[]): It
   return item;
 }
 
-export function perkStats(attrs: Attrs, grit: number, names: string[]) {
+export function perkStats(
+  attrs: Attrs,
+  grit: number,
+  names: string[],
+  gritRule: 'character' | 'companion' = 'character',
+) {
   const next = { ...attrs };
   if (names.includes('Big')) next.str = stepUp(next.str);
   if (names.includes('Fast')) next.dex = stepUp(next.dex);
@@ -156,8 +179,9 @@ export function perkStats(attrs: Attrs, grit: number, names: string[]) {
     attrs: next,
     grit:
       grit +
-      calculateGrit(next.dex, next.wil) -
-      calculateGrit(attrs.dex, attrs.wil) +
+      (gritRule === 'character'
+        ? calculateGrit(next.dex, next.wil) - calculateGrit(attrs.dex, attrs.wil)
+        : 0) +
       names.filter((n) => ['Tiny', 'Invertebrate', 'Tricky'].includes(n)).length * 2,
     armor: (names.includes('Fast') ? 1 : 0) + (names.includes('Durable') ? 2 : 0),
     attackSteps: Number(names.includes('Big')) + Number(names.includes('Vicious')),
@@ -256,7 +280,12 @@ export function buildCompanion(
     `Choose ${count} different Companion Perks.`,
   );
   requireCreation(!flies || names.includes('Flying'), 'A flying creature needs the Flying Perk.');
-  const stats = perkStats(template.attrs ?? { str: 4, dex: 4, wil: 4 }, template.grit ?? 1, names);
+  const stats = perkStats(
+    template.attrs ?? { str: 4, dex: 4, wil: 4 },
+    template.grit ?? 1,
+    names,
+    'companion',
+  );
   const items = freshItems(template.equipment).map((item) => {
     if (!item.damage) return item;
     let damage = item.damage;

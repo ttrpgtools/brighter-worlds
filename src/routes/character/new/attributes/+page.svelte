@@ -6,8 +6,9 @@
   import Die from '$lib/dice/Die.svelte';
   import { calculateGrit } from '$lib/util/grit';
   import { validStartingAttributes } from '$lib/data/character-creation';
+  import SuggestedName from '$lib/sheet/SuggestedName.svelte';
 
-  const [wizard] = getWizard();
+  const [wizard, builder] = getWizard();
 
   guardWizardStep(wizard, STEP.ATTRIBUTES);
 
@@ -32,15 +33,9 @@
 </script>
 
 <h3 class="max-w-prose text-center mb-4 text-2xl font-subtitle">Choose your starting attributes</h3>
-<label class="flex flex-col gap-2 w-full max-w-md mb-4">
-  Character name
-  <input
-    type="text"
-    autocomplete="off"
-    bind:value={name}
-    class="rounded-md dark:bg-gray-900 border-gray-300 dark:border-gray-600 focus:ring-purple-500 focus:border-purple-500"
-  />
-</label>
+<div class="mb-4 w-full max-w-md">
+  <SuggestedName bind:value={name} callingId={builder.sheet.calling?.id ?? ''} />
+</div>
 <div class="max-w-prose prose dark:prose-invert prose-lg text-left mb-6">
   <p>
     Attributes represent both a character's prowess and current status. All three of your Attributes

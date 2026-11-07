@@ -1,5 +1,7 @@
 # Optional account sheets
 
+Generic character and companion creation defaults to account storage for signed-in users with storage access. The initial screen offers **Your account** / **This browser**; explicit local/account library actions preserve their selected destination. Signed-out users see the local-storage explanation and sign-in action. See [companion creation](companion-creation.md) for linking and replacing companion sheets.
+
 The character library uses one set of cards for local and account characters, with desktop/cloud indicators and All / Local / Account filters. **New character** offers **New local character** and, when account storage is allowed, **New account character**. Signed-out users see a sign-in action for account creation. Unknown attributes on uncached online sheets are left unknown until the sheet is opened.
 
 New account characters and their companions are written atomically into the owner-scoped account cache, then opened as account sheets and queued for online saving. They do not create extra local characters. Creation errors keep the wizard draft open with retry and download options. Companion save failures keep durable drafts and show attention in the storage menu.
@@ -8,11 +10,11 @@ Signing in does not upload existing local sheets. Each sheet now has a compact s
 
 Open a local sheet's storage menu and choose **Save online** to preview the character and its available companions, then confirm the copy. After the complete linked group is acknowledged, Save online promotes the originals into account characters and opens the account sheet automatically. Their owner-scoped browser cache provides offline editing; there is one editable character. Original local records are archived atomically before retirement, old links redirect to the account identity, and old open local tabs cannot recreate retired records. Changed local drafts are preserved rather than discarded. Existing copy-style saves are reconciled only when a content-bound receipt proves the complete local group is unchanged.
 
-Account sheets use the existing `bwo` application and `pc` collection in Aegis. Root, dev and localhost share that account library when their service bindings and Ankh registrations are configured. Their browser caches remain separate. No origin redirect, deployment or Parallax integration is included here.
+Account sheets use the existing `bwo` application and `pc` collection in Aegis. Root, dev and localhost share that account library when their service bindings and Ankh registrations are configured. Their browser caches remain separate.
 
 ## Local durability and saving
 
-An account URL contains its document ID and `account` owner ID. This query value selects a cache, not permission: the server derives identity from fresh Ankh verification. Each storage request carries an expected-owner header; a changed session is rejected before touching Aegis. An absent header remains compatible with the original API contract.
+Account sheets use `/account/character/{id}`; browser-local sheets use `/character/{id}`. Account URLs contain no owner ID. The current verified session (or last verified owner during an outage) selects the private cache internally. Legacy `/character/{id}?account=...` links redirect to the account path, ignoring the old owner query. An account route never falls back to a browser-local sheet with the same ID. Switching accounts hides the open sheet and requires reopening for the current account. The server derives identity from fresh Ankh verification. Each storage request carries an expected-owner header; a changed session is rejected before touching Aegis. An absent header remains compatible with the original API contract.
 
 Account drafts live outside the legacy `bw-sheet-` namespace, under `bw-document:v1:account:{encodedOwner}:{id}`. Each atomic record includes the character, owner, format version, local revision, acknowledged revision, remote storage version, base document, pending request and any conflict/error. Private settings stay in that browser record and never enter the portable server payload. Signing out or switching accounts hides another owner's drafts without deleting them. An outage permits reading/editing only the last verified owner's cached sheets; a verified sign-out clears that offline identity. This is browser cache isolation, not encryption or protection from somebody with access to the browser profile.
 
@@ -42,8 +44,10 @@ Editing after a review invalidates that preview. A document deleted elsewhere is
 
 ## Images and verification
 
-Online saving currently supports HTTP(S) image URLs. Embedded Blob images remain supported by browser sheets and file backups, but online transfer rejects them with a clear message. No image bytes are silently dropped or published. Aegis's public/cropped artwork service needs a separate product decision before it can handle arbitrary sheet/item art.
+Online saving currently supports HTTP(S) image URLs. Embedded Blob images remain supported by browser sheets and file backups, but online transfer rejects them with a clear message. No image bytes are silently dropped or published. The application does not publish artwork through Aegis’s public/cropped image service.
 
 Automated tests cover two independent cached controllers against versioned storage, offline reloads, account switching, stale responses, edits during saves/comparisons/refreshes, lost acknowledgments, local write failures, conflict replacement/reload, deletion, companion remapping, sensitive exclusions and partial/repeated transfers.
 
 The server authentication and HTTP contract are documented in [account-services.md](account-services.md). Run `pnpm test:unit --run` and `pnpm check` to verify the implementation.
+
+Account character sheets require account access and remain private.

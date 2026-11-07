@@ -19,6 +19,8 @@
   import CallingDetailDialog from './CallingDetailDialog.svelte';
   import RollSelector from './RollSelector.svelte';
   import Button from '$lib/ui/button.svelte';
+  import { isCompanionCalling, isSheetCompanionAbility } from '$lib/data/companion-types';
+  import type { Snippet } from 'svelte';
 
   interface Props {
     calling: Entity;
@@ -26,7 +28,9 @@
     callingList: Calling[];
     enhancements: CallingEnhancements[];
     companionHref?: (id: string) => string;
+    companionNavigation?: Snippet;
     onroll?: (data: { dice: DieRollSet; name: string }) => void;
+    oncompanion?: (abilityId?: string) => void;
   }
 
   let {
@@ -36,6 +40,8 @@
     enhancements,
     onroll,
     companionHref,
+    companionNavigation,
+    oncompanion,
   }: Props = $props();
 
   let callingDialog: CallingDetailDialog | undefined = $state();
@@ -64,7 +70,15 @@
     <div class="flex items-center gap-2 w-full">
       <h3 class="text-xl font-subtitle leading-6">{calling.name}</h3>
       <p class="text-gray-500 relative">(Calling)</p>
-      <div class="flex-1 flex items-center justify-end gap-2">
+      <div class="min-w-0 flex-1 flex items-center justify-end gap-2">
+        {#if isCompanionCalling(calling.id)}
+          {@render companionNavigation?.()}
+        {:else if oncompanion}<Button
+            variant="link"
+            size="tight"
+            class="text-sm"
+            onclick={() => oncompanion?.()}>Link companion</Button
+          >{/if}
         {#if callingDialog && callingData?.desc}
           <Button
             class="border-0"
@@ -148,6 +162,20 @@
             <p class="text-sm text-amber-700 dark:text-amber-300">
               Companion sheet was not included in this backup.
             </p>
+          {/if}
+          {#if ability.type === 'companion' && oncompanion && (isSheetCompanionAbility(ability) || ability.companionSheetId || ability.unresolvedCompanionId)}
+            <Button
+              variant="link"
+              size="tight"
+              class="ml-2 text-sm"
+              onclick={() => oncompanion?.(ability.id)}
+            >
+              {!isSheetCompanionAbility(ability)
+                ? 'Remove sheet link'
+                : ability.companionSheetId
+                  ? 'Change companion'
+                  : 'Choose companion sheet'}
+            </Button>
           {/if}
           {#if ability.desc}<p
               use:toggleHeight

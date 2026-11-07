@@ -37,6 +37,10 @@
   import ChoiceDialog from '$lib/ChoiceDialog.svelte';
   import { track } from '$lib/util/track';
   import { canUseSheet } from './access';
+  import CompanionPicker from './CompanionPicker.svelte';
+  import { saveCompanionLink } from '$lib/data/companion-links';
+  import { isCompanionCalling } from '$lib/data/companion-types';
+  import CompanionBacklinks from './CompanionBacklinks.svelte';
 
   let loadStatus = writable('Loading...');
 
@@ -63,6 +67,7 @@
   let damageDialog: DamageDialog | undefined = $state();
   let settingsDialog: SheetSettings | undefined = $state();
   let castDialog: ChoiceDialog<number> | undefined = $state();
+  let companionPicker: CompanionPicker | undefined = $state();
 
   const list = getList();
   const cache = getSheetCache();
@@ -89,6 +94,11 @@
   (online ? online.loaded : tryMigrate(loadStatus, cache).then(() => character.loaded)).finally(
     () => loadStatus.set(''),
   );
+
+  async function linkCompanion(selection: { abilityId?: string; targetId: string | null }) {
+    if (!hasAccess()) throw new Error('This character is no longer accessible.');
+    await saveCompanionLink(character, data.id, owner, session, selection);
+  }
 
   onMount(() => {
     const unsubs: (() => void)[] = [];
@@ -289,7 +299,13 @@
 
   function maximumChanged(attr: Attr, previous: DieValue, next: DieValue) {
     if (!hasAccess()) return;
-    $character.grit = gritAfterMaximumChange($character.grit, attr, previous, next);
+    $character.grit = gritAfterMaximumChange(
+      $character.grit,
+      attr,
+      previous,
+      next,
+      isCompanionCalling($character.calling.id) ? 'companion' : 'character',
+    );
   }
 
   function isSharing() {
@@ -422,12 +438,19 @@
       />
       <Calling
         onroll={damage}
-        companionHref={owner ? (id) => accountHref(owner, id) : undefined}
+        oncompanion={(abilityId) => {
+          if (hasAccess()) void companionPicker?.open(abilityId);
+        }}
+        companionHref={owner ? (id) => accountHref(id) : undefined}
         calling={$character.calling}
         bind:abilities={$character.abilities}
         callingList={data.callings}
         enhancements={data.enhancements}
-      />
+      >
+        {#snippet companionNavigation()}
+          <CompanionBacklinks id={data.id} {owner} />
+        {/snippet}
+      </Calling>
       <EulogyNotes bind:notes={$character.notes} bind:eulogy={$character.eulogy} />
     </div>
   </div>
@@ -439,3 +462,10 @@
 <div class="text-center my-6 flex flex-col items-center">
   <MenuLink href="/character/" icon="nav-characters">All Characters</MenuLink>
 </div>
+<CompanionPicker
+  bind:this={companionPicker}
+  characterId={data.id}
+  {owner}
+  abilities={$character.abilities}
+  onsave={linkCompanion}
+/>

@@ -61,7 +61,7 @@ export async function createAccountCharacters(
     },
     database,
   );
-  return accountHref(owner, root.id);
+  return accountHref(root.id);
 }
 /** Resume newly created companions as well as the root; report partial progress truthfully. */
 export async function saveCachedCompanions(

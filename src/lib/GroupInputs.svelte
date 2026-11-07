@@ -22,7 +22,7 @@
     children,
   }: Props = $props();
   let optionMap = $derived(new Map(options.map((x) => [x.name, x])));
-  let onlyDeselect = $derived(selected.length === max);
+  let onlyDeselect = $derived(selected.length >= max);
   let selection = $derived(new Set<string>(selected.map((x) => x.name)));
 </script>
 

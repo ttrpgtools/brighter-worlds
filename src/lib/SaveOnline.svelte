@@ -71,7 +71,7 @@
         const ids = new Set(result.outcomes.map((item) => item.original));
         list.update((current) => current?.filter((sheet) => !ids.has(sheet.id)));
         await goto(
-          resolve(`/character/[id]?account=${encodeURIComponent(result.owner)}`, {
+          resolve('/account/character/[id]', {
             id: result.outcomes.find((item) => item.original === id)!.id,
           }),
           { replaceState: true },

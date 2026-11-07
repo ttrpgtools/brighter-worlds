@@ -8,7 +8,14 @@
   import { track } from '$lib/util/track';
   import { page } from '$app/state';
   import { getAccountSession } from '$lib/data/account-session';
-  import Icon from '$lib/ui/icon.svelte';
+  import { browser } from '$app/environment';
+  import CreationStorage from '$lib/CreationStorage.svelte';
+  import {
+    resolveCreationStorage,
+    isEmbeddedCreation,
+    type CreationStorage as StorageChoice,
+  } from '$lib/data/creation-options';
+  import { resolve } from '$app/paths';
   interface Props {
     data: PageData;
   }
@@ -17,7 +24,16 @@
 
   const [wizard, builder] = getWizard();
   const session = getAccountSession();
-  const accountMode = $derived(page.url.searchParams.get('storage') === 'account');
+  let storageChoice: StorageChoice = $state('auto');
+  const storagePreference = $derived(
+    storageChoice !== 'auto' ? storageChoice : page.url.searchParams.get('storage'),
+  );
+  function companionURL(template: string) {
+    const params = new URLSearchParams({ template });
+    if (storagePreference === 'local' || storagePreference === 'account')
+      params.set('storage', storagePreference);
+    return `${resolve('/character/companion/new')}?${params}`;
+  }
   let starting = $state(false);
   let error = $state('');
 
@@ -30,15 +46,16 @@
     starting = true;
     error = '';
     try {
-      if (accountMode) {
-        await session.refresh();
-        const account = session.current().account;
-        if (!account?.allowed || !account.user)
-          throw new Error(
-            'Sign in to an account with storage access before creating an account character.',
-          );
-        builder.configure('account', account.user.id);
-      } else builder.configure('local');
+      const destination = await resolveCreationStorage(
+        storageChoice,
+        page.url.searchParams,
+        session,
+      );
+      const embedded = isEmbeddedCreation(
+        page.url.searchParams,
+        browser && window.parent !== window,
+      );
+      builder.configure(destination.storage, destination.owner, embedded);
       track(`start wizard: ${calling.name}`);
       wizard.send('setCalling', calling, data.spells, data.rituals);
     } catch (caught) {
@@ -58,16 +75,20 @@
   access to a Grimoire). These Callings define the things that put you ahead of the pack, give you
   an extra edge or let you break the rules.
 </div>
-<p class="mb-6 flex max-w-prose items-center justify-center gap-2 text-gray-600 dark:text-gray-300">
-  <Icon icon={accountMode ? 'cloud' : 'desktop'} />
-  {accountMode
-    ? 'This character and its companions will save to your account.'
-    : 'This character will be stored in this browser. You can save it online later.'}
-</p>
+<CreationStorage bind:value={storageChoice} disabled={starting} />
 {#if error}<p role="alert" class="mb-4 text-red-700 dark:text-red-300">{error}</p>{/if}
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6 max-w-7xl">
   {#each data.list as calling (calling.id)}
-    <CallingSummary {calling} onclick={() => startWizard(calling)} />
+    <CallingSummary
+      {calling}
+      onclick={() => startWizard(calling)}
+      disabled={starting}
+      companionHref={calling.id === 'calling-animals-companion'
+        ? companionURL('calling-animal')
+        : calling.id === 'calling-witch'
+          ? companionURL('calling-witch-familiar')
+          : undefined}
+    />
   {/each}
 </div>
 <MenuLink href="/" icon="logo-leaf">Home</MenuLink>

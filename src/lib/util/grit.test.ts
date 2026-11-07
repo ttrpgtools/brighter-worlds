@@ -38,4 +38,10 @@ describe('Grit and explicit maximum Attribute edits', () => {
     expect(gritAfterMaximumChange(grit, 'str', 4, 8)).toBe(grit);
     expect(gritAfterMaximumChange(grit, 'wil', 6, 6)).toBe(grit);
   });
+
+  it('preserves companion Grit when maximum DEX or WIL changes', () => {
+    const grit = { current: 2, max: 5 };
+    expect(gritAfterMaximumChange(grit, 'wil', 6, 8, 'companion')).toBe(grit);
+    expect(gritAfterMaximumChange(grit, 'dex', 8, 6, 'companion')).toBe(grit);
+  });
 });

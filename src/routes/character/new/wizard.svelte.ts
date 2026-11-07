@@ -23,23 +23,36 @@ import {
   type CreationSelection,
 } from '$lib/data/character-creation';
 import type { StartingGearPair } from '$lib/data/starting-equipment';
+import { callingManager } from '$lib/data/calling-manager';
 
 export class WizardBuilder {
   sheet: Partial<Character> & HasChoices = $state({});
   storage: 'local' | 'account' = $state('local');
+  kind: 'character' | 'companion' = $state('character');
+  embedded = false;
   owner = '';
   companions: Character[] = [];
   working = $state(false);
   error = $state('');
-  ready = false;
+  ready = $state(false);
   completed?: Character;
   private localCompanions = new Map<string, string>();
   private localRoot?: string;
   private accountCreated = false;
   constructor(private session: AccountSession) {}
-  configure(storage: 'local' | 'account', owner = '') {
+  configure(storage: 'local' | 'account', owner = '', embedded = false) {
     this.storage = storage;
     this.owner = owner;
+    this.embedded = embedded;
+  }
+  prepareCompanion(template: Calling, name: string, perks: string[], flies = false) {
+    requireCreation(!this.working, 'Wait for the current character to finish saving.');
+    requireCreation(template.hidden, 'Choose a companion template.');
+    const draft = buildCompanion($state.snapshot(template), name, perks, flies);
+    this.resetDraft();
+    this.kind = 'companion';
+    this.sheet = draft;
+    this.ready = true;
   }
   async finish() {
     if (this.working) return;
@@ -54,7 +67,8 @@ export class WizardBuilder {
           char.str &&
           char.dex &&
           char.wil &&
-          validStartingAttributes({ str: char.str.max, dex: char.dex.max, wil: char.wil.max }),
+          (this.kind === 'companion' ||
+            validStartingAttributes({ str: char.str.max, dex: char.dex.max, wil: char.wil.max })),
         'Complete each creation step before saving your character.',
       );
       this.completed ??= newCharacter(char);
@@ -64,7 +78,7 @@ export class WizardBuilder {
           this.accountCreated = true;
         }
         await goto(
-          resolve(`/character/[id]?account=${encodeURIComponent(this.owner)}`, {
+          resolve('/account/character/[id]', {
             id: this.completed.id,
           }),
         );
@@ -136,6 +150,7 @@ export class WizardBuilder {
     this.sheet = updater(this.sheet);
   }
   resetDraft() {
+    this.kind = 'character';
     this.sheet = {};
     this.companions = [];
     this.completed = undefined;
@@ -162,6 +177,7 @@ type WizardActions =
   | 'setAttrs'
   | 'setEnhancements'
   | 'setCompanion'
+  | 'deferCompanion'
   | 'setEquipment'
   | 'setMagic'
   | 'reset';
@@ -189,8 +205,45 @@ export function createWizard(builder: WizardBuilder) {
   function afterChoices() {
     if (builder.sheet.choices?.some((c) => c.choose === 'enhancement' && !c.linked))
       return STEP.ENHANCEMENTS;
-    if (builder.sheet.choices?.some((c) => c.choose === 'linked')) return STEP.COMPANION;
+    if (builder.sheet.choices?.some((c) => c.choose === 'linked')) {
+      if (!builder.embedded) return STEP.COMPANION;
+      const choice = builder.sheet.choices.find((c) => c.choose === 'linked');
+      if (choice?.choose === 'linked') {
+        const template = callingManager.getById(choice.id);
+        requireCreation(template, 'The companion template is unavailable.');
+        deferCompanion(template);
+      }
+    }
     return STEP.EQUIPMENT;
+  }
+  function deferCompanion(template: Calling) {
+    const choices = builder.sheet.choices ?? [];
+    const linked = choices.find(
+      (choice) => choice.choose === 'linked' && choice.id === template.id,
+    );
+    requireCreation(linked?.choose === 'linked', 'Choose the companion for your Calling.');
+    const extra = choices.filter(
+      (choice) => choice.choose === 'enhancement' && choice.linked,
+    ).length;
+    const count =
+      (template.choices ?? []).filter((choice) => choice.choose === 'enhancement').length + extra;
+    builder.update((draft) => ({
+      ...draft,
+      choices: choices.filter(
+        (choice) =>
+          choice.choose !== 'linked' && !(choice.choose === 'enhancement' && choice.linked),
+      ),
+      abilities: [
+        ...(draft.abilities ?? []),
+        {
+          id: id(),
+          name: linked.name,
+          type: 'companion',
+          details: template.name,
+          desc: `This ${template.name.toLowerCase()} has not been created yet. Create it separately using ${count} Companion Perks${extra ? ` (${extra} additional ${extra === 1 ? 'Perk' : 'Perks'})` : ''}.`,
+        },
+      ],
+    }));
   }
   return fsm<WizardSteps, WizardActions>(STEP.CALLING, {
     [STEP.CALLING]: {
@@ -242,6 +295,12 @@ export function createWizard(builder: WizardBuilder) {
       },
     },
     [STEP.COMPANION]: {
+      deferCompanion(template: Calling) {
+        return guarded(() => {
+          deferCompanion(template);
+          return afterChoices();
+        });
+      },
       setCompanion(template: Calling, name: string, perks: string[], flies = false) {
         return guarded(() => {
           const choices = builder.sheet.choices ?? [];
@@ -331,10 +390,12 @@ export function createWizard(builder: WizardBuilder) {
         builder.resetDraft();
         return STEP.CALLING;
       },
-      _enter({ to }) {
-        if (browser)
+      _enter({ to, from }) {
+        if (browser && from !== null)
           void goto(
-            resolve(`${routes[to]}${builder.storage === 'account' ? '?storage=account' : ''}`),
+            resolve(
+              `${routes[to]}?storage=${builder.storage}${builder.embedded ? '&embed=frame' : ''}`,
+            ),
           );
       },
     },
@@ -357,7 +418,7 @@ export function guardWizardStep(wizard: ReturnType<typeof createWizard>, expecte
     if (wizard.current !== expected)
       void goto(
         resolve(
-          `${routes[wizard.current]}${builder.storage === 'account' ? '?storage=account' : ''}`,
+          `${routes[wizard.current]}?storage=${builder.storage}${builder.embedded ? '&embed=frame' : ''}`,
         ),
       );
   });

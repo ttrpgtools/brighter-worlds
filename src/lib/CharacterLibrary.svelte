@@ -238,12 +238,26 @@
           sideOffset={8}
           class="z-50 w-72 rounded-xl bg-white p-1 shadow-xl dark:bg-gray-900"
         >
-          <MenuAction label="New local character" icon="desktop" href={resolve('/character/new')} />
+          <MenuAction
+            label="New local character"
+            icon="desktop"
+            href={`${resolve('/character/new')}?storage=local`}
+          />
+          <MenuAction
+            label="New local companion"
+            icon="desktop"
+            href={`${resolve('/character/companion/new')}?storage=local`}
+          />
           {#if $session.account?.allowed}
             <MenuAction
               label="New account character"
               icon="cloud"
               href={`${resolve('/character/new')}?storage=account`}
+            />
+            <MenuAction
+              label="New account companion"
+              icon="cloud"
+              href={`${resolve('/character/companion/new')}?storage=account`}
             />
           {:else if !$session.account?.user}
             <MenuAction

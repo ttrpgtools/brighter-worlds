@@ -1,6 +1,6 @@
 # Versioned sheets and storage identities
 
-Contract version: **1**. Task: `bwo-integration-contract`. This defines the contract used by the implemented portable backup layer. The recoverable legacy migration retains compatible runtime records; it does not switch live browser keys to document envelopes. See [backups.md](backups.md) and [storage-recovery.md](storage-recovery.md).
+Contract version: **1**. This defines the contract used by the implemented portable backup layer. The recoverable legacy migration retains compatible runtime records; it does not switch live browser keys to document envelopes. See [backups.md](backups.md) and [storage-recovery.md](storage-recovery.md).
 
 The machine-readable definitions are [sheet-v1.schema.json](../src/lib/data/sheet-format/sheet-v1.schema.json) and [bundle-v1.schema.json](../src/lib/data/sheet-format/bundle-v1.schema.json), using [JSON Schema 2020-12](https://json-schema.org/draft/2020-12/json-schema-core). Their `$id` URLs are stable identifiers, not published endpoints. [types.ts](../src/lib/data/sheet-format/types.ts) provides independent portable types; it deliberately does not derive the payload by spreading the runtime `Character` type. Ajv is a development dependency for contract tests and ahead-of-time validator generation; the app imports precompiled validators.
 
@@ -18,7 +18,7 @@ A sheet document contains `format: "brighter-worlds.sheet"`, `version: 1`, a sta
 - Legacy `extra` dice and `enableMagic` are explicitly preserved under each usable entity/item's `legacyRules`. Retain the original selector spelling (`spell`, `spells`, `ritual`, `rituals`, `all`) and boolean/object form. This is compatibility data, not an instruction to invent modern magic charges or reinterpret old game rules.
 - Runtime symbols, `Set`, `Blob`, `undefined`, NaN, Infinity, functions and cyclic objects are not valid portable JSON. The runtime empty marker is never exported. An empty placeholder with that marker must not become a valid saved character.
 
-The document version describes data shape only. Aegis concurrency versions, Parallax revisions, export IDs and local migration journal versions are independent. Reject unknown versions or format discriminators without rewriting the input; do not treat a future version as an unversioned legacy sheet. New incompatible fields require a new format version and an explicit upgrader. Readers must not discard fields and then save an incomplete future-version document.
+The document version describes data shape only. Aegis concurrency versions, export IDs and local migration journal versions are independent. Reject unknown versions or format discriminators without rewriting the input; do not treat a future version as an unversioned legacy sheet. New incompatible fields require a new format version and an explicit upgrader. Readers must not discard fields and then save an incomplete future-version document.
 
 ## Private and unknown fields
 
@@ -36,7 +36,7 @@ Each companion relation is `{ kind: "companion", abilityId, sheetId }`. `ability
 
 For old generated companion HTML, parse only an unambiguous same-source `/character/{id}` link on an ability with `type: "companion"`. Relative links refer to the exporting origin; approved absolute links must have exactly that source origin. Decode/validate the path ID once, preserve custom descriptive text, and move the target into `relations`. The v1 fixture replaces the generated anchor with its label; the renderer will build a link from the relation. Never regex-replace arbitrary IDs throughout all text, infer an external link as an owned companion, or follow/fetch links while importing. Ambiguous markup stays in the archive with a warning for manual recovery.
 
-One ability has at most one companion relation. Require a matching companion ability, unique relation identity and no self-link; distinct abilities may reference the same sheet. Traverse companions with a visited set so cycles between documents cannot cause an infinite export. Copying a graph remaps only structured relations and IDs; future UI must not recreate authoritative companion links solely inside HTML.
+One ability has at most one companion relation. Require a matching companion ability, unique relation identity and no self-link; distinct abilities may reference the same sheet. Traverse companions with a visited set so cycles between documents cannot cause an infinite export. Copying a graph remaps only structured relations and IDs; sheet links are rendered from structured relations rather than stored HTML.
 
 ## Bundles and images
 
@@ -51,7 +51,7 @@ Images have one of two representations:
 
 Bundle asset IDs are scoped to that bundle. Verify canonical base64, decoded size, digest and actual raster type before use; declared MIME is not trusted. An asset reference must resolve to exactly one attachment. Recreate Blob URLs for display only and revoke them when disposed. A cloud API must reject unresolved `bundle-asset` references: upload/normalize to an authorized durable image store and replace with its durable URL before saving, or keep the operation local with an explicit error. An ordinary cloud document must not depend on an export file remaining open.
 
-Shape limits: 1,000 sheets/assets/entries per character collection, 128 statuses of at most 128 characters, names at most 512 characters, text fields at most 65,536 characters, and individual decoded image attachments at most 2 MiB. Application-level limits are additionally **512 KiB UTF-8 per sheet document**, **16 MiB total UTF-8 bundle JSON**, nesting depth at most 20, and at most 8 MiB decoded assets per bundle. Enforce total bytes/depth before expensive parsing/validation. These are initial transport bounds, not evidence of a user's quota. Oversized recoverable data stays local and downloadable through an explicitly separate raw recovery path; never trim silently to fit. The 512 KiB document bound matches the inspected Aegis source, and must be rechecked at integration time.
+Shape limits: 1,000 sheets/assets/entries per character collection, 128 statuses of at most 128 characters, names at most 512 characters, text fields at most 65,536 characters, and individual decoded image attachments at most 2 MiB. Application-level limits are additionally **512 KiB UTF-8 per sheet document**, **16 MiB total UTF-8 bundle JSON**, nesting depth at most 20, and at most 8 MiB decoded assets per bundle. Enforce total bytes/depth before expensive parsing/validation. These are initial transport bounds, not evidence of a user's quota. Oversized recoverable data stays local and downloadable through an explicitly separate raw recovery path; never trim silently to fit. The account API enforces the same 512 KiB document bound.
 
 JSON Schema checks structure, enums, extra fields and per-field counts. Importers must additionally enforce bytes/depth, normalized URLs, raster content/digests, ID uniqueness, root membership, relation closure and authorization. `uniqueItems` compares full JSON values; it does **not** establish unique sheet IDs. Import and storage code must perform these semantic checks explicitly.
 
@@ -77,32 +77,18 @@ Use **Ankh/Aegis app `bwo`, collection `pc`, docId equal to sheet ID** for accou
 
 Keep the portable document separate from `SheetStorageMetadataV1`:
 
-| Mode                | Identity                                   | Concurrency and recovery                                                                                        |
-| ------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Local               | `(local, documentId)`                      | Existing sheets default to local; stable browser ordering, raw archive and local write journal.                 |
-| Account             | `(account, ownerId, documentId)`           | Owner-scoped cache, acknowledged Aegis version, dirty flag, last sync, conflict version and bounded error code. |
-| World (later phase) | `(world, worldId, providerId, documentId)` | Host-scoped revision and recovery; never selected by a coincidental local/account ID.                           |
+| Mode    | Identity                         | Concurrency and recovery                                                                                        |
+| ------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Local   | `(local, documentId)`            | Existing sheets default to local; stable browser ordering, raw archive and local write journal.                 |
+| Account | `(account, ownerId, documentId)` | Owner-scoped cache, acknowledged Aegis version, dirty flag, last sync, conflict version and bounded error code. |
 
-Do not conflate a local sheet and an account cache with the same ID, or two accounts' caches. Account switching changes the selected identity; it cannot reassign dirty data to a new owner. Local Discord settings and sort order are additional local records scoped to that identity. Provenance keeps the original ID, origin, legacy format and optional transfer ID, not ownership authority. No Parallax implementation is introduced here.
+Do not conflate a local sheet and an account cache with the same ID, or two accounts' caches. Account switching changes the selected identity; it cannot reassign dirty data to a new owner. Local Discord settings and sort order are additional local records scoped to that identity. Provenance keeps the original ID, origin, legacy format and optional transfer ID, not ownership authority.
 
-Reserved future keys (colon-separated components use `encodeURIComponent` independently):
-
-```text
-bw-document:v1:local:{documentId}
-bw-document:v1:account:{ownerId}:{documentId}
-bw-document:v1:world:{worldId}:{providerId}:{documentId}
-bw-storage:v1:{same mode and identity components}
-bw-preferences:v1:{same mode and identity components}
-bw-recovery:v1:{recordId}
-bw-migration:v1:{migrationId}
-bw-transfer:v1:{transferId}
-```
-
-These never match the current `bw-sheet-` enumeration. Existing `bw-sheet-list` and `bw-sheet-{id}` localStorage/IndexedDB records remain readable until a separately implemented, journaled cutover. Do not write envelopes or metadata into the current runtime record keys. Migration must preserve rollback access and avoid repeatedly importing the retained raw archive.
+Current runtime storage uses `bw-sheet-list` and `bw-sheet-{id}` for browser-local sheets and `bw-document:v1:account:{encodedOwner}:{id}` for account drafts. The owner component is encoded with `encodeURIComponent`. Recovery archives and migration journals use separate `bw-recovery:v1:*` and `bw-migration:v1:*` keys. These are excluded from the local sheet enumeration. Portable document envelopes are not written into the local runtime record keys.
 
 ## Legacy normalization and fixtures
 
-Unversioned source data is **v0 input**, not a valid v1 document. JSON files cannot represent a Set or Blob, so the dev fixture stores statuses as an array and the future runtime-adapter tests must construct actual Set/Blob values separately.
+Unversioned source data is **v0 input**, not a valid v1 document. JSON files cannot represent a Set or Blob, so the dev fixture stores statuses as an array and runtime-adapter tests construct actual Set/Blob values separately.
 
 | Fixture                                                                                                                                           | Required conversion / evidence                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

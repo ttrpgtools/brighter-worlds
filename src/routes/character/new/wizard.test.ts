@@ -181,7 +181,7 @@ describe('wizard transition guards and persistence', () => {
     const [companion, root] = state.saved as Character[];
     expect(root.abilities.find((a) => a.type === 'companion')!.companionSheetId).toBe(companion.id);
     expect(companion.dex.max).toBe(6);
-    expect(companion.grit.max).toBe(2);
+    expect(companion.grit.max).toBe(1);
     expect(root.spells).toHaveLength(2);
     expect(root.rituals).toHaveLength(1);
     const { bundle } = await buildBundle(
@@ -219,7 +219,7 @@ describe('wizard transition guards and persistence', () => {
       null,
     );
     expect(bundle.unresolvedRelations).toEqual([]);
-    expect(goto).toHaveBeenLastCalledWith(expect.stringContaining('?account=owner'));
+    expect(goto).toHaveBeenLastCalledWith(expect.stringMatching(/^\/account\/character\/[^?]+$/));
   });
   it('resetting an abandoned companion draft creates no stored sheets', () => {
     const { builder, wizard } = start('animals-companion');
@@ -248,6 +248,154 @@ describe('wizard transition guards and persistence', () => {
       expect(storage === 'local' ? createSheet : createAccountCharacters).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe('independent companion creation', () => {
+  it.each(['witch', 'animals-companion'])(
+    'skips linked companion creation for embedded %s characters',
+    async (key) => {
+      const builder = new WizardBuilder({} as AccountSession);
+      builder.configure('local', '', true);
+      const wizard = createWizard(builder);
+      wizard.send('setCalling', callingManager.getById(`calling-${key}`)!, spells, rituals);
+      attrs(wizard);
+      expect(wizard.current).toBe(STEP.EQUIPMENT);
+      expect(builder.companions).toEqual([]);
+      expect(builder.sheet.abilities?.some((ability) => ability.type === 'companion')).toBe(true);
+      wizard.send('setEquipment', pairs);
+      if (wizard.current === STEP.MAGIC) finishMagic(builder, wizard);
+      await vi.waitFor(() => expect(builder.working).toBe(false));
+      expect(builder.error).toBe('');
+      expect(createSheet).toHaveBeenCalledTimes(1);
+    },
+  );
+  it.each(['local', 'account'] as const)(
+    'creates exactly one %s companion with its native stats and equipment',
+    async (storage) => {
+      const builder = new WizardBuilder({} as AccountSession);
+      builder.configure(storage, storage === 'account' ? 'owner' : '');
+      builder.prepareCompanion(
+        callingManager.getById('calling-witch-familiar')!,
+        'Pip',
+        ['Flying', 'Durable', 'Perceptive'],
+        true,
+      );
+      // Familiar stats deliberately do not satisfy the standard character d8/d6/d4 rule.
+      expect(builder.sheet.str?.max).toBe(4);
+      expect(builder.sheet.dex?.max).toBe(4);
+      expect(builder.sheet.wil?.max).toBe(4);
+      await builder.finish();
+      expect(builder.error).toBe('');
+      expect(builder.companions).toEqual([]);
+      const companion =
+        storage === 'local'
+          ? (state.saved[0] as Character)
+          : vi.mocked(createAccountCharacters).mock.calls[0][1];
+      expect(companion.name).toBe('Pip');
+      expect(companion.equipment.map((item) => item.name)).toEqual(['Attack', 'Natural Armor']);
+      expect(companion.abilities.some((ability) => ability.type === 'companion')).toBe(false);
+      expect(companion).not.toHaveProperty('choices');
+      const { bundle } = await buildBundle(
+        new Map([[companion.id, companion]]),
+        [companion.id],
+        null,
+      );
+      expect(bundle.sheets).toHaveLength(1);
+      expect(bundle.unresolvedRelations).toEqual([]);
+      expect(bundle.sheets[0].relations).toEqual([]);
+      if (storage === 'local') {
+        expect(createSheet).toHaveBeenCalledTimes(1);
+        expect(createAccountCharacters).not.toHaveBeenCalled();
+      } else {
+        expect(createSheet).not.toHaveBeenCalled();
+        expect(createAccountCharacters).toHaveBeenCalledWith(
+          'owner',
+          expect.anything(),
+          [],
+          expect.anything(),
+        );
+      }
+    },
+  );
+  it('refuses invalid companion selections and normal Callings before saving', async () => {
+    const builder = new WizardBuilder({} as AccountSession);
+    const template = callingManager.getById('calling-animal')!;
+    expect(() => builder.prepareCompanion(template, '', ['Big', 'Fast', 'Clever'])).toThrow(/name/);
+    expect(() =>
+      builder.prepareCompanion(template, 'Bird', ['Big', 'Fast', 'Clever'], true),
+    ).toThrow(/Flying/);
+    expect(() => builder.prepareCompanion(template, 'Bear', ['Big', 'Big', 'Clever'])).toThrow(
+      /different/,
+    );
+    expect(() =>
+      builder.prepareCompanion(callingManager.getById('calling-witch')!, 'Pip', []),
+    ).toThrow(/template/);
+    await builder.finish();
+    expect(createSheet).not.toHaveBeenCalled();
+    expect(createAccountCharacters).not.toHaveBeenCalled();
+  });
+  it.each(['local', 'account'] as const)(
+    'retries a %s companion navigation without making another character',
+    async (storage) => {
+      const builder = new WizardBuilder({} as AccountSession);
+      builder.configure(storage, storage === 'account' ? 'owner' : '');
+      builder.prepareCompanion(callingManager.getById('calling-animal')!, 'Bear', [
+        'Big',
+        'Fast',
+        'Clever',
+      ]);
+      vi.mocked(goto).mockRejectedValueOnce(new Error('Navigation interrupted'));
+      await builder.finish();
+      expect(builder.error).toBe('Navigation interrupted');
+      const completedId = builder.completed!.id;
+      await builder.finish();
+      expect(builder.completed!.id).toBe(completedId);
+      expect(builder.error).toBe('');
+      expect(storage === 'local' ? createSheet : createAccountCharacters).toHaveBeenCalledTimes(1);
+    },
+  );
+  it('retains an account companion draft for download after a failed save', async () => {
+    vi.stubGlobal('window', { location: { origin: 'https://example.test' } });
+    const builder = new WizardBuilder({} as AccountSession);
+    builder.configure('account', 'owner');
+    builder.prepareCompanion(callingManager.getById('calling-animal')!, 'Bear', [
+      'Big',
+      'Fast',
+      'Clever',
+    ]);
+    vi.mocked(createAccountCharacters).mockRejectedValueOnce(new Error('Account changed'));
+    await builder.finish();
+    expect(builder.error).toBe('Account changed');
+    await builder.backup();
+    const bundle = JSON.parse(vi.mocked(download).mock.calls[0][0]);
+    expect(bundle.sheets).toHaveLength(1);
+    expect(bundle.sheets[0].character.name).toBe('Bear');
+    expect(bundle.unresolvedRelations).toEqual([]);
+  });
+  it('defers a companion and finishes the main character without creating another sheet', async () => {
+    const { builder, wizard } = start('animals-companion');
+    attrs(wizard);
+    // Preserve a later linked-perk entitlement in the native reminder as well.
+    builder.sheet.choices!.push({
+      choose: 'enhancement',
+      table: 'rt-animal-companion',
+      linked: true,
+    });
+    wizard.send('deferCompanion', callingManager.getById('calling-animal')!);
+    expect(wizard.current).toBe(STEP.EQUIPMENT);
+    expect(builder.companions).toEqual([]);
+    wizard.send('setEquipment', pairs);
+    await vi.waitFor(() => expect(builder.working).toBe(false));
+    expect(builder.error).toBe('');
+    expect(createSheet).toHaveBeenCalledTimes(1);
+    const root = state.saved[0] as Character;
+    const reminder = root.abilities.find((ability) => ability.type === 'companion')!;
+    expect(reminder.companionSheetId).toBeUndefined();
+    expect(reminder.desc).toContain('4 Companion Perks (1 additional Perk)');
+    const { bundle } = await buildBundle(new Map([[root.id, root]]), [root.id], null);
+    expect(bundle.sheets).toHaveLength(1);
+    expect(bundle.unresolvedRelations).toEqual([]);
+  });
 });
 
 describe('complete published Calling flows', () => {

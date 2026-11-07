@@ -12,4 +12,4 @@ The character list and individual sheet pages show storage/recovery problems and
 
 All database serialization uses the same default `idb-keyval` database/object store, so competing migration tabs serialize through IndexedDB rather than relying on a single tab's in-memory lock. No asynchronous crypto/network work occurs inside a transaction. Legacy applications that are already open can still edit their own localStorage copies; a subsequent check treats changed source records as conflicts.
 
-Tests use fake-indexeddb to exercise actual transaction boundaries, quota abort/rollback, retries, concurrent migrators, tombstones, corrupt/list-only/orphan records and direct-link initialization. Production browser privacy, quota and persistence behavior still require the planned browser/release checks. No development server or live user browser data was used for these tests.
+Tests use fake-indexeddb to exercise actual transaction boundaries, quota abort/rollback, retries, concurrent migrators, tombstones, corrupt/list-only/orphan records and direct-link initialization. Automated tests do not establish production browser privacy, quota or persistence behavior.
