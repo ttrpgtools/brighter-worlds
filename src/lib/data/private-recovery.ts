@@ -86,11 +86,16 @@ export async function privateRecoveryFile(
   accountOwner?: string,
 ) {
   function includeRecord(key: string, value: unknown) {
-    if (key.startsWith('bw-document:v1:account:') || key.startsWith('bw-transfer:v1:account:')) {
+    if (
+      key.startsWith('bw-document:v1:account:') ||
+      key.startsWith('bw-transfer:v1:account:') ||
+      key.startsWith('bw-image:v1:')
+    ) {
       return (
         !!accountOwner &&
         (key.startsWith(`bw-document:v1:account:${encodeURIComponent(accountOwner)}:`) ||
-          key.startsWith(`bw-transfer:v1:account:${encodeURIComponent(accountOwner)}:`))
+          key.startsWith(`bw-transfer:v1:account:${encodeURIComponent(accountOwner)}:`) ||
+          key.startsWith(`bw-image:v1:${encodeURIComponent(accountOwner)}:`))
       );
     }
     if (key.startsWith('bw-recovery:account:')) {

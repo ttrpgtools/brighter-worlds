@@ -135,6 +135,7 @@ export interface Character {
   [EMPTY]?: boolean | undefined;
   id: string;
   name: string;
+  avatar?: string;
   pronouns: string;
   grit: Attribute;
   str: Attribute<DieValue, 0>;

@@ -10,9 +10,9 @@ export type SheetMeta = {
   calling: string;
   createdAt: number | null;
 };
-export type AegisDoc = {
+export type AegisDoc<T = SheetDocumentV1> = {
   docId: string;
-  data: SheetDocumentV1;
+  data: T;
   meta: SheetMeta | null;
   version: number;
   createdAt: number;
@@ -28,25 +28,25 @@ export interface AegisService {
     collection: string,
     options: { limit: number; cursor: AegisCursor | null },
   ): Promise<AegisListPage>;
-  get(
+  get<T = SheetDocumentV1>(
     ctx: AegisCtx,
     collection: string,
     docId: string,
-  ): Promise<{ found: false } | { found: true; doc: AegisDoc }>;
-  create(
+  ): Promise<{ found: false } | { found: true; doc: AegisDoc<T> }>;
+  create<T = SheetDocumentV1>(
     ctx: AegisCtx,
     collection: string,
     docId: string,
-    data: SheetDocumentV1,
-    meta: SheetMeta,
+    data: T,
+    meta: SheetMeta | null,
   ): Promise<{ ok: true; version: number; createdAt: number; updatedAt: number } | WriteFailure>;
-  update(
+  update<T = SheetDocumentV1>(
     ctx: AegisCtx,
     collection: string,
     docId: string,
-    data: SheetDocumentV1,
+    data: T,
     version: number,
-    meta: SheetMeta,
+    meta: SheetMeta | null,
   ): Promise<{ ok: true; version: number; updatedAt: number } | WriteFailure>;
   delete(
     ctx: AegisCtx,
@@ -54,6 +54,13 @@ export interface AegisService {
     docId: string,
     version: number,
   ): Promise<{ ok: true } | WriteFailure>;
+  uploadImage?(
+    ctx: AegisCtx,
+    input: { body: ReadableStream<Uint8Array> },
+  ): Promise<
+    | { ok: true; image: import('$lib/data/images').ImageAsset }
+    | { ok: false; reason: 'quota_exceeded' }
+  >;
 }
 export function requireAegis(event: RequestEvent) {
   const user = requireAccount(event);

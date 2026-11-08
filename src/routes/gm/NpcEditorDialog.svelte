@@ -1,5 +1,6 @@
 <script lang="ts">
   import InputDialog from '$lib/InputDialog.svelte';
+  import ImageField from '$lib/ImageField.svelte';
   import type { DieValue, NpcStats, UsableEntity } from '$lib/types';
   import DieSelector from '$lib/sheet/DieSelector.svelte';
   import Button from '$lib/ui/button.svelte';
@@ -11,6 +12,7 @@
   let attackDialog: AttackDialog | undefined = $state();
   let draft = $state(newNpcDraft());
   let editing = $state(false);
+  let uploading = $state(false);
   let dirty: Record<string, boolean> = $state({});
   let fieldErrors = $derived(npcFieldErrors(draft));
   let errors = $derived(Object.values(fieldErrors).flat());
@@ -22,6 +24,7 @@
 
   export async function edit(existing?: NpcStats) {
     dirty = {};
+    uploading = false;
     editing = !!existing;
     draft = existing ? cloneEditorDraft(existing) : newNpcDraft();
     const result = await dialog?.open();
@@ -42,7 +45,7 @@
   form={draft}
   title={editing ? 'Edit NPC' : 'New NPC'}
   okBtnLabel={editing ? 'Save changes' : 'Create'}
-  valid={!errors.length}
+  valid={!errors.length && !uploading}
   maxWidth="max-w-xl"
 >
   <div class="flex flex-col gap-4">
@@ -119,22 +122,15 @@
         >
       </div>
     {/each}
-    {#if draft.image instanceof Blob}
-      <div class="flex items-center gap-2">
-        <span>Saved image</span><Button size="sm" variant="ghost" onclick={() => (draft.image = '')}
-          >Remove image</Button
-        >
-      </div>
-    {:else}
-      <label class="flex flex-col gap-1"
-        >Image (optional)<input
-          bind:value={draft.image}
-          oninput={() => (dirty.image = true)}
-          aria-invalid={!!dirty.image && !!fieldErrors.image.length}
-          class="rounded-full dark:bg-gray-900"
-        /></label
-      >
-    {/if}
+    {#key draft}
+      <ImageField
+        bind:value={draft.image}
+        bind:uploading
+        target={draft}
+        invalid={!!dirty.image && !!fieldErrors.image.length}
+        onchange={() => (dirty.image = true)}
+      />
+    {/key}
     <label class="flex flex-col gap-1"
       >Description (optional)<textarea bind:value={draft.desc} class="rounded-xl dark:bg-gray-900"
       ></textarea></label

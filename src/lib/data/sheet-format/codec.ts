@@ -265,6 +265,7 @@ export async function encodeSheet(input: unknown, context: ExportContext, expect
     [
       'id',
       'name',
+      'avatar',
       'pronouns',
       'grit',
       'str',
@@ -284,6 +285,8 @@ export async function encodeSheet(input: unknown, context: ExportContext, expect
   );
   const character: Record<string, unknown> = {};
   for (const key of ['name', 'pronouns', 'notes']) character[key] = raw[key];
+  if (typeof raw.avatar === 'string' && raw.avatar.trim())
+    character.avatar = webURL(raw.avatar.trim());
   for (const key of ['grit', 'str', 'dex', 'wil'])
     character[key] = context.project(raw[key], ['current', 'max'], key);
   character.statuses = [...sheet.statuses];

@@ -111,7 +111,7 @@ export function normalizeLegacySheet(input: unknown, expectedId?: string, order 
   if (typeof raw.name !== 'string') throw new Error('The sheet has no name field.');
   for (const key of ['str', 'dex', 'wil']) attribute(raw[key], true);
   attribute(raw.grit);
-  optional(raw, ['pronouns', 'notes'], 'string');
+  optional(raw, ['pronouns', 'notes', 'avatar'], 'string');
   optional(raw, ['created', 'sortkey'], 'number');
   const statuses = raw.statuses ?? [];
   if (!(statuses instanceof Set) && !Array.isArray(statuses)) throw new Error('Invalid statuses.');

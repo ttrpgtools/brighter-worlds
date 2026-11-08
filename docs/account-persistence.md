@@ -44,7 +44,7 @@ Editing after a review invalidates that preview. A document deleted elsewhere is
 
 ## Images and verification
 
-Online saving currently supports HTTP(S) image URLs. Embedded Blob images remain supported by browser sheets and file backups, but online transfer rejects them with a clear message. No image bytes are silently dropped or published. The application does not publish artwork through Aegis’s public/cropped image service.
+Online saving currently supports HTTP(S) image URLs. Embedded Blob images remain supported by browser sheets and file backups, but online transfer rejects them with a clear message. No image bytes are silently dropped or published. The optional [image upload](portraits-and-images.md) action publishes processed images through Aegis and stores the returned URL. Account sheets remain private; hosted images are public by URL.
 
 Automated tests cover two independent cached controllers against versioned storage, offline reloads, account switching, stale responses, edits during saves/comparisons/refreshes, lost acknowledgments, local write failures, conflict replacement/reload, deletion, companion remapping, sensitive exclusions and partial/repeated transfers.
 

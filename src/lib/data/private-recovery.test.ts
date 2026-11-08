@@ -51,16 +51,24 @@ it('scopes account caches and recovery records to the selected owner', async () 
   const database = createStore(`account-private-${crypto.randomUUID()}`, 'records');
   await set('bw-document:v1:account:A:hero', { owner: 'A', private: 'A' }, database);
   await set('bw-document:v1:account:B:hero', { owner: 'B', private: 'B' }, database);
+  await set('bw-image:v1:A:asset', { url: 'https://images.test/a.webp' }, database);
+  await set('bw-image:v1:B:asset', { url: 'https://images.test/b.webp' }, database);
   await set('bw-recovery:account:first', { owner: 'A', private: 'A' }, database);
   await set('bw-recovery:account:second', { local: { owner: 'B' }, private: 'B' }, database);
   const a = JSON.parse(await privateRecoveryFile(undefined, database, undefined, [], 'A'));
   expect(a.records.map((x: any) => x.key)).toEqual(
-    expect.arrayContaining(['bw-document:v1:account:A:hero', 'bw-recovery:account:first']),
+    expect.arrayContaining([
+      'bw-document:v1:account:A:hero',
+      'bw-recovery:account:first',
+      'bw-image:v1:A:asset',
+    ]),
   );
   expect(
     a.records.some(
       (x: any) =>
-        x.key === 'bw-document:v1:account:B:hero' || x.key === 'bw-recovery:account:second',
+        x.key === 'bw-document:v1:account:B:hero' ||
+        x.key === 'bw-recovery:account:second' ||
+        x.key === 'bw-image:v1:B:asset',
     ),
   ).toBe(false);
   const anonymous = JSON.parse(await privateRecoveryFile(undefined, database));

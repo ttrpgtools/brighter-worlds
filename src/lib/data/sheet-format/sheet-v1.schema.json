@@ -38,6 +38,13 @@
           "type": "string",
           "maxLength": 512
         },
+        "avatar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^https?://[^\\s/@?#]+(?:[/?#][^\\s]*)?$",
+          "format": "uri"
+        },
         "grit": {
           "$ref": "#/$defs/attribute"
         },

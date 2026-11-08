@@ -4,6 +4,7 @@ This directory documents implemented product behavior, current data contracts an
 
 ## Sheets and storage
 
+- [Portraits and image uploads](portraits-and-images.md): character/companion portraits and optional hosted images in GM editors.
 - [Creating characters](character-creation.md): storage selection, suggested names and Calling-specific choices.
 - [Creating companions](companion-creation.md): independent animal companions and familiars, local/account saving and deferred setup.
 - [Sheet format](sheet-format.md): portable documents, schemas, identities and compatibility fixtures.

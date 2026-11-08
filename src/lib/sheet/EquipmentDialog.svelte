@@ -1,5 +1,6 @@
 <script lang="ts">
   import InputDialog from '$lib/InputDialog.svelte';
+  import ImageField from '$lib/ImageField.svelte';
   import Toggle from '$lib/ui/toggle.svelte';
   import DieSelector from '$lib/sheet/DieSelector.svelte';
   import type { DieValue, Item } from '$lib/types';
@@ -85,6 +86,7 @@
 
   let itemDialog: InputDialog<ItemForm> | undefined = $state();
   let itemDialogTitle = $state('');
+  let uploading = $state(false);
   let itemDialogDelete = $state(false);
   let itemForm: ItemForm = $state(newItemForm());
   let dirty: Record<string, boolean> = $state({});
@@ -159,6 +161,7 @@
     dirty = {};
     itemDialogTitle = isGm ? 'New Item' : 'Add item';
     itemDialogDelete = false;
+    uploading = false;
     itemForm = newItemForm();
     const item = await gearForm();
     if (item != null) {
@@ -170,6 +173,7 @@
     dirty = {};
     itemDialogTitle = isGm ? 'Edit Item' : 'Edit item';
     itemDialogDelete = true;
+    uploading = false;
     itemForm = newItemForm(id);
     const item = await gearForm();
     if (item != null) {
@@ -187,7 +191,7 @@
 
 <InputDialog
   title={itemDialogTitle}
-  {valid}
+  valid={valid && !uploading}
   okBtnLabel={isGm || actionLabels ? (itemDialogDelete ? 'Save changes' : 'Create') : 'OK'}
   showDelete={allowDelete && itemDialogDelete}
   dice={[]}
@@ -220,31 +224,20 @@
       bind:value={itemForm.desc}
       class="rounded-full dark:bg-gray-900 dark:text-white focus:ring-purple-500 focus:border-purple-500"
     />
-    {#if isGm && typeof itemForm.image === 'string'}<label for="equipment-image"
-        >Image URL (optional)</label
-      ><input
-        id="equipment-image"
-        aria-invalid={!!dirty.image && !!errors.image}
-        type="text"
-        name="image"
-        placeholder="Image URL"
-        bind:value={itemForm.image}
-        oninput={() => (dirty.image = true)}
-        class="rounded-full dark:bg-gray-900 dark:text-white focus:ring-purple-500 focus:border-purple-500"
-      />
+    {#if isGm}
+      {#key itemForm}
+        <ImageField
+          bind:value={itemForm.image}
+          bind:uploading
+          target={itemForm}
+          invalid={!!dirty.image && !!errors.image}
+          onchange={() => (dirty.image = true)}
+        />
+      {/key}
       {#if dirty.image && errors.image}<p class="text-sm text-red-700 dark:text-red-300">
           {errors.image}
         </p>{/if}
-    {:else if isGm}<div class="flex items-center gap-2">
-        <span>Saved image</span><Button
-          size="sm"
-          variant="ghost"
-          onclick={() => {
-            dirty.image = true;
-            itemForm.image = '';
-          }}>Remove image</Button
-        >
-      </div>{/if}
+    {/if}
     <div class="flex gap-4 items-center flex-wrap mt-4">
       <div class="flex gap-2 items-center">
         <Toggle bind:value={itemForm.bulky} /> Bulky

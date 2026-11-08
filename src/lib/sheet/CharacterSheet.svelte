@@ -41,6 +41,8 @@
   import { saveCompanionLink } from '$lib/data/companion-links';
   import { isCompanionCalling } from '$lib/data/companion-types';
   import CompanionBacklinks from './CompanionBacklinks.svelte';
+  import PortraitEditor from './PortraitEditor.svelte';
+  import { characterImagePrompt } from '$lib/data/portrait-prompt';
 
   let loadStatus = writable('Loading...');
 
@@ -68,6 +70,7 @@
   let settingsDialog: SheetSettings | undefined = $state();
   let castDialog: ChoiceDialog<number> | undefined = $state();
   let companionPicker: CompanionPicker | undefined = $state();
+  let portraitEditor: PortraitEditor | undefined = $state();
 
   const list = getList();
   const cache = getSheetCache();
@@ -98,6 +101,14 @@
   async function linkCompanion(selection: { abilityId?: string; targetId: string | null }) {
     if (!hasAccess()) throw new Error('This character is no longer accessible.');
     await saveCompanionLink(character, data.id, owner, session, selection);
+  }
+
+  async function editPortrait() {
+    if (!hasAccess()) return;
+    const epoch = session.current().epoch;
+    const avatar = await portraitEditor?.edit($character.avatar ?? '');
+    if (avatar === undefined || !hasAccess(epoch)) return;
+    await character.update((current) => ({ ...current, avatar: avatar || undefined }));
   }
 
   onMount(() => {
@@ -331,6 +342,7 @@
       title={failedRoll.toString()}
     />
     <SheetSettings bind:this={settingsDialog} bind:settings={$character.settings} />
+    <PortraitEditor bind:this={portraitEditor} {owner} />
     <Roller onroll={(die) => showRoll([die])} />
   {/key}
 {/if}
@@ -380,7 +392,13 @@
           {/if}
         </div>
       </div>
-      <Name bind:name={$character.name} bind:pronouns={$character.pronouns} />
+      <Name
+        bind:name={$character.name}
+        bind:pronouns={$character.pronouns}
+        avatar={$character.avatar}
+        onportrait={editPortrait}
+        portraitPrompt={() => (hasAccess() ? characterImagePrompt($character) : undefined)}
+      />
       <div
         class="relative rounded-lg bg-white shadow-xl dark:bg-gray-900 dark:shadow-purple-400/20 ring-1 ring-gray-900/5 md:h-100 flex flex-col gap-6"
       >

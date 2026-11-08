@@ -72,6 +72,7 @@ export interface SheetDocumentV1 {
   createdAt: number | null;
   character: {
     name: string;
+    avatar?: string;
     pronouns: string;
     grit: { current: number; max: number };
     str: { current: SheetDie | 0; max: SheetDie };
