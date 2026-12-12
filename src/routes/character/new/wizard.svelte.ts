@@ -25,9 +25,15 @@ import {
 import type { StartingGearPair } from '$lib/data/starting-equipment';
 import { callingManager } from '$lib/data/calling-manager';
 
+// A world destination is supplied by the connected frame, never by a URL parameter.
+export interface WorldDestination {
+  id: string;
+  save: (character: Character) => Promise<void>;
+}
+
 export class WizardBuilder {
   sheet: Partial<Character> & HasChoices = $state({});
-  storage: 'local' | 'account' = $state('local');
+  storage: 'local' | 'account' | 'world' = $state('local');
   kind: 'character' | 'companion' = $state('character');
   embedded = false;
   owner = '';
@@ -39,8 +45,17 @@ export class WizardBuilder {
   private localCompanions = new Map<string, string>();
   private localRoot?: string;
   private accountCreated = false;
-  constructor(private session: AccountSession) {}
+  constructor(
+    private session: AccountSession,
+    readonly world?: WorldDestination,
+  ) {
+    if (world) {
+      this.storage = 'world';
+      this.embedded = true;
+    }
+  }
   configure(storage: 'local' | 'account', owner = '', embedded = false) {
+    if (this.world) throw new Error('A world character must be saved to its world.');
     this.storage = storage;
     this.owner = owner;
     this.embedded = embedded;
@@ -71,8 +86,10 @@ export class WizardBuilder {
             validStartingAttributes({ str: char.str.max, dex: char.dex.max, wil: char.wil.max })),
         'Complete each creation step before saving your character.',
       );
-      this.completed ??= newCharacter(char);
-      if (this.storage === 'account') {
+      this.completed ??= newCharacter(char, this.world?.id);
+      if (this.world) {
+        await this.world.save(this.completed);
+      } else if (this.storage === 'account') {
         if (!this.accountCreated) {
           await createAccountCharacters(this.owner, this.completed, this.companions, this.session);
           this.accountCreated = true;
@@ -391,7 +408,7 @@ export function createWizard(builder: WizardBuilder) {
         return STEP.CALLING;
       },
       _enter({ to, from }) {
-        if (browser && from !== null)
+        if (browser && from !== null && builder.storage !== 'world')
           void goto(
             resolve(
               `${routes[to]}?storage=${builder.storage}${builder.embedded ? '&embed=frame' : ''}`,
@@ -403,10 +420,10 @@ export function createWizard(builder: WizardBuilder) {
 }
 
 const SHEET_WIZARD = 'bw-wizard-sheet';
-export function getWizard() {
+export function getWizard(world?: WorldDestination) {
   let wizard: [ReturnType<typeof createWizard>, WizardBuilder];
-  if (!hasContext(SHEET_WIZARD)) {
-    const builder = new WizardBuilder(getAccountSession());
+  if (world || !hasContext(SHEET_WIZARD)) {
+    const builder = new WizardBuilder(getAccountSession(), world);
     wizard = [createWizard(builder), builder];
     setContext(SHEET_WIZARD, wizard);
   } else wizard = getContext(SHEET_WIZARD);
@@ -415,7 +432,7 @@ export function getWizard() {
 export function guardWizardStep(wizard: ReturnType<typeof createWizard>, expected: WizardSteps) {
   const [, builder] = getWizard();
   onMount(() => {
-    if (wizard.current !== expected)
+    if (builder.storage !== 'world' && wizard.current !== expected)
       void goto(
         resolve(
           `${routes[wizard.current]}?storage=${builder.storage}${builder.embedded ? '&embed=frame' : ''}`,

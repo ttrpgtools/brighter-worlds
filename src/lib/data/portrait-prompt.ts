@@ -90,7 +90,7 @@ export function characterImagePrompt(
       ? `${companion ? 'Primary natural attack' : 'Primary weapon'}: ${itemDescription(weapon)}.`
       : '',
     armor.length ? `Armor or natural protection: ${armor.map(itemDescription).join('; ')}.` : '',
-    'Composition: a square character portrait with a clear face and readable silhouette, a lively bust portrait pose and a simple background. Keep distinctive equipment visible where practical. Keep important details out of the corners as the image may appear in a circle cutout.',
+    'Composition: a square character portrait with a clear face and readable silhouette, a lively bust portrait pose and a simple background. Keep distinctive equipment visible where practical. Keep important details out of the corners.',
     'Style: whimsical, fanciful and fun fantasy storybook cartoon. Expressive hand-drawn line art, clean playful outlines, a small limited color palette, flat colors and solid cel shading. Warm, charming and full of personality. No text or watermark.',
   ]
     .filter(Boolean)

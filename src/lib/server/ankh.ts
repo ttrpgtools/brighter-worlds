@@ -44,7 +44,15 @@ export type VerifyResponse =
       data?: Record<string, unknown>;
       upgradedFromUserId?: string;
     };
+type EmbedToken = { embedCredential: string; expiresAt: number };
 export interface AnkhService {
+  createEmbedGrant(
+    token: string,
+    options: { embedSessionId: string; expiresInSeconds: number },
+  ): Promise<{ grant: string; expiresAt: number }>;
+  redeemEmbedGrant(grant: string, options: { embedSessionId: string }): Promise<EmbedToken>;
+  renewEmbedCredential(credential: string): Promise<EmbedToken>;
+  verifyEmbedCredential(credential: string): Promise<VerifyResponse>;
   getSessionCookieName(): Promise<string>;
   verifySession(token: string): Promise<VerifyResponse>;
   createAnonymousSession(): Promise<{ user: AnkhUser; cookie: CookieInstructions }>;
@@ -298,4 +306,63 @@ export function accountSummary(event: RequestEvent) {
     storageConfigured: !!event.platform?.env.STORE,
     accountUrl: `${publicAnkh(event)}/account?app=bwo&returnTo=${encodeURIComponent(new URL('/character', event.url.origin).href)}`,
   };
+}
+
+export function embedSessionId(value: unknown) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{16,200}$/.test(value))
+    error(400, 'Invalid sign-in session.');
+  return value;
+}
+export function bearer(event: RequestEvent) {
+  const token = /^Bearer (\S{1,512})$/i.exec(event.request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) error(401, 'Sign in again.');
+  return token;
+}
+export async function verifyEmbed(event: RequestEvent, credential: string) {
+  const identity = await requireAuthService(event)
+    .verifyEmbedCredential(credential)
+    .catch(unavailable);
+  if (!identity.valid || !identity.user?.id || identity.user.isAnonymous !== false)
+    error(401, 'Sign in again.');
+  event.locals.user = identity.user;
+  event.locals.authState = 'authenticated';
+  event.locals.access = identity.access;
+  const user = requireAccount(event);
+  event.locals.permissions = identity.permissions;
+  return user;
+}
+export async function issueGrant(event: RequestEvent) {
+  const id = embedSessionId(event.url.searchParams.get('embedSessionId'));
+  requireAccount(event);
+  const service = requireAuthService(event);
+  const token = event.cookies.get(await service.getSessionCookieName());
+  if (!token) error(401, 'Sign in again.');
+  const { grant } = await service
+    .createEmbedGrant(token, { embedSessionId: id, expiresInSeconds: 60 })
+    .catch(unavailable);
+  return { grant, embedSessionId: id };
+}
+export async function exchangeGrant(event: RequestEvent) {
+  requireSameOrigin(event);
+  const body = await event.request.json().catch(() => null);
+  const id = embedSessionId(body?.embedSessionId);
+  if (typeof body.grant !== 'string' || !body.grant || body.grant.length > 4096)
+    error(400, 'Invalid grant.');
+  const result = await requireAuthService(event)
+    .redeemEmbedGrant(body.grant, { embedSessionId: id })
+    .catch(unavailable);
+  const user = await verifyEmbed(event, result.embedCredential);
+  return { ...result, user: { id: user.id } };
+}
+export async function renewEmbed(event: RequestEvent) {
+  requireSameOrigin(event);
+  const token = bearer(event);
+  const result = await requireAuthService(event)
+    .renewEmbedCredential(token)
+    .catch(async () => {
+      await verifyEmbed(event, token);
+      unavailable();
+    });
+  await verifyEmbed(event, result.embedCredential);
+  return result;
 }

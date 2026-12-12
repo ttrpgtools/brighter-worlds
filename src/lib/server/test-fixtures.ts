@@ -24,6 +24,21 @@ export const cookie = (value = 'rotated-test-token'): CookieInstructions => ({
 });
 export function authService() {
   return {
+    createEmbedGrant: vi.fn(async () => ({ grant: 'grant', expiresAt: Date.now() + 60000 })),
+    redeemEmbedGrant: vi.fn(async () => ({
+      embedCredential: 'credential',
+      expiresAt: Date.now() + 3600000,
+    })),
+    renewEmbedCredential: vi.fn(async () => ({
+      embedCredential: 'next',
+      expiresAt: Date.now() + 3600000,
+    })),
+    verifyEmbedCredential: vi.fn(async () => ({
+      valid: true as const,
+      user: { id: 'owner-B', isAnonymous: false },
+      access: access(),
+      permissions: new Set<string>(),
+    })),
     getSessionCookieName: vi.fn(async () => 'ankh-session'),
     verifySession: vi.fn(async () => ({
       valid: true as const,

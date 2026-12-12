@@ -398,57 +398,85 @@ describe('independent companion creation', () => {
   });
 });
 
-describe('complete published Calling flows', () => {
-  it.each(callingManager.getAll())(
-    'creates a complete $name without free advanced abilities',
-    async (c) => {
-      const { builder, wizard } = start(c.id.slice('calling-'.length));
-      attrs(wizard);
-      if (wizard.current === STEP.ENHANCEMENTS) {
-        const selections: CreationSelection[] = creationGroups(
-          builder.sheet.choices!,
-        ).flatMap<CreationSelection>(({ table, count }) => {
-          if (table.type === 'improvement')
-            return Array.from({ length: count }, (_, i) => ({
-              ...table.options.find((o) => o.name === 'Special')!,
+describe.each(['local', 'world'] as const)(
+  'complete published Calling flows in %s storage',
+  (storage) => {
+    it.each(callingManager.getAll())(
+      'creates a complete $name without free advanced abilities',
+      async (c) => {
+        const save = vi.fn(async (character: Character) => {
+          state.saved.push(character);
+        });
+        const builder = new WizardBuilder(
+          {} as AccountSession,
+          storage === 'world' ? { id: 'world-hero', save } : undefined,
+        );
+        const wizard = createWizard(builder);
+        wizard.send('setCalling', c, spells, rituals);
+        attrs(wizard);
+        if (wizard.current === STEP.ENHANCEMENTS) {
+          const selections: CreationSelection[] = creationGroups(
+            builder.sheet.choices!,
+          ).flatMap<CreationSelection>(({ table, count }) => {
+            if (table.type === 'improvement')
+              return Array.from({ length: count }, (_, i) => ({
+                ...table.options.find((o) => o.name === 'Special')!,
+                table: table.id,
+                type: table.type,
+                target:
+                  c.id === 'calling-artificer' && i === 0
+                    ? builder.sheet.equipment![2].id
+                    : builder.sheet.equipment![0].id,
+                note: 'A useful custom effect',
+              }));
+            return table.options.slice(0, count).map((o) => ({
+              ...o,
               table: table.id,
               type: table.type,
-              target:
-                c.id === 'calling-artificer' && i === 0
-                  ? builder.sheet.equipment![2].id
-                  : builder.sheet.equipment![0].id,
-              note: 'A useful custom effect',
+              grant: o.name === 'Weapon of Faith' ? 'Deadly' : undefined,
             }));
-          return table.options.slice(0, count).map((o) => ({
-            ...o,
-            table: table.id,
-            type: table.type,
-            grant: o.name === 'Weapon of Faith' ? 'Deadly' : undefined,
-          }));
-        });
-        wizard.send('setEnhancements', selections, 'Bear');
-      }
-      if (wizard.current === STEP.COMPANION) {
-        const linked = builder.sheet.choices!.find((c) => c.choose === 'linked')!;
-        if (linked.choose !== 'linked') throw new Error('Missing companion choice');
-        wizard.send('setCompanion', callingManager.getById(linked.id)!, 'Pip', [
-          'Big',
-          'Fast',
-          'Clever',
-        ]);
-      }
-      expect(wizard.current, builder.error).toBe(STEP.EQUIPMENT);
-      wizard.send('setEquipment', pairs);
-      if (wizard.current === STEP.MAGIC) finishMagic(builder, wizard);
-      await vi.waitFor(() => expect(builder.working).toBe(false));
-      expect(wizard.current, builder.error).toBe(STEP.DONE);
-      expect(builder.error).toBe('');
-      const root = (state.saved as Character[]).at(-1)!;
-      expect(root.name).toBe('Aster');
-      expect(root.abilities.some((a) => a.type === 'advanced')).toBe(false);
-      expect(root.equipment.some((i) => i.name === 'Haunted Whip')).toBe(true);
-      expect(root.equipment.every((i) => i.id)).toBe(true);
-      expect(root).not.toHaveProperty('choices');
-    },
-  );
-});
+          });
+          wizard.send('setEnhancements', selections, 'Bear');
+        }
+        if (wizard.current === STEP.COMPANION) {
+          const linked = builder.sheet.choices!.find((c) => c.choose === 'linked')!;
+          if (linked.choose !== 'linked') throw new Error('Missing companion choice');
+          wizard.send('setCompanion', callingManager.getById(linked.id)!, 'Pip', [
+            'Big',
+            'Fast',
+            'Clever',
+          ]);
+        }
+        expect(wizard.current, builder.error).toBe(STEP.EQUIPMENT);
+        expect(save).not.toHaveBeenCalled();
+        wizard.send('setEquipment', pairs);
+        if (wizard.current === STEP.MAGIC) {
+          expect(save).not.toHaveBeenCalled();
+          finishMagic(builder, wizard);
+        }
+        await vi.waitFor(() => expect(builder.working).toBe(false));
+        expect(wizard.current, builder.error).toBe(STEP.DONE);
+        expect(builder.error).toBe('');
+        const root = (state.saved as Character[]).at(-1)!;
+        if (storage === 'world') {
+          expect(save).toHaveBeenCalledTimes(1);
+          expect(createSheet).not.toHaveBeenCalled();
+          expect(createAccountCharacters).not.toHaveBeenCalled();
+          expect(goto).not.toHaveBeenCalled();
+          expect(root.id).toBe('world-hero');
+          const { bundle } = await buildBundle(new Map([[root.id, root]]), [root.id], null);
+          expect(bundle.sheets[0].character.calling.id).toBe(c.id);
+          if (c.id === 'calling-demonic-sorcerer') {
+            expect(root.spells).toHaveLength(2);
+            expect(root.rituals).toHaveLength(2);
+          }
+        }
+        expect(root.name).toBe('Aster');
+        expect(root.abilities.some((a) => a.type === 'advanced')).toBe(false);
+        expect(root.equipment.some((i) => i.name === 'Haunted Whip')).toBe(true);
+        expect(root.equipment.every((i) => i.id)).toBe(true);
+        expect(root).not.toHaveProperty('choices');
+      },
+    );
+  },
+);

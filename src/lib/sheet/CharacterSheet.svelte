@@ -27,15 +27,16 @@
   import SiteMenu from '$lib/SiteMenu.svelte';
   import LocalSheetStorage from '$lib/LocalSheetStorage.svelte';
   import SheetSyncStatus from '$lib/SheetSyncStatus.svelte';
-  import { createAccountSheet } from '$lib/data/account-persistence';
+  import { download } from '$lib/util/download';
+  import { portableCharacter, createAccountSheet } from '$lib/data/account-persistence';
   import { getAccountSession } from '$lib/data/account-session';
-  import { accountHref } from '$lib/data/account-client';
+  import { accountClient, accountHref } from '$lib/data/account-client';
   import Button from '$lib/ui/button.svelte';
   import SheetSettings from '$lib/sheet/SheetSettings.svelte';
   import { sendToDiscord, sendItemToDiscord, sendMagicToDiscord } from '$lib/util/discord';
   import Icon from '$lib/ui/icon.svelte';
   import Loader from '$lib/Loader.svelte';
-  import { writable, readable } from 'svelte/store';
+  import { get, writable, readable } from 'svelte/store';
   import { registerForRollCall } from '$lib/data/broadcast-hub';
   import ChoiceDialog from '$lib/ChoiceDialog.svelte';
   import { track } from '$lib/util/track';
@@ -49,10 +50,12 @@
 
   let loadStatus = writable('Loading...');
 
+  import { displayedPortrait, type ParallaxSession } from '$lib/bridge/parallax';
   interface Props {
     data: {
       id: string;
       owner?: string | null;
+      parallax?: ParallaxSession;
       callings: CallingData[];
       enhancements: CallingEnhancements[];
     };
@@ -75,6 +78,9 @@
   let companionPicker: CompanionPicker | undefined = $state();
   let portraitEditor: PortraitEditor | undefined = $state();
 
+  const parallax = untrack(() => data.parallax);
+  const world = parallax?.world;
+  const actorPortrait = parallax?.portrait;
   const list = getList();
   const cache = getSheetCache();
   const session = getAccountSession();
@@ -84,22 +90,41 @@
         owner,
         untrack(() => data.id),
         session,
+        parallax ? { client: accountClient(owner, session.fetcher) } : {},
       )
     : undefined;
+  const sync = online?.status;
+  let confirmReload = $state(false);
+  let syncError = $state('');
+  async function resolveConflict(reload: boolean) {
+    if (!online) return;
+    syncError = '';
+    try {
+      if (reload) await online.resolve('reload', await online.review());
+      else download(JSON.stringify(await portableCharacter(online.snapshot())), 'draft.sheet.json');
+    } catch (error) {
+      syncError = error instanceof Error ? error.message : 'Could not resolve this conflict.';
+    }
+    confirmReload = false;
+  }
   const access = online?.status ?? readable({ accessible: true });
   function hasAccess(epoch?: number) {
     return $access.accessible && canUseSheet(session, owner, epoch);
   }
   const character =
+    world?.sheet ??
     online?.sheet ??
     loadSheet(
       untrack(() => data.id),
       list,
       cache,
     );
-  (online ? online.loaded : tryMigrate(loadStatus, cache).then(() => character.loaded)).finally(
-    () => loadStatus.set(''),
-  );
+  (world
+    ? world.sheet.loaded
+    : online
+      ? online.loaded
+      : tryMigrate(loadStatus, cache).then(() => character.loaded)
+  ).finally(() => loadStatus.set(''));
 
   async function linkCompanion(selection: { abilityId?: string; targetId: string | null }) {
     if (!hasAccess()) throw new Error('This character is no longer accessible.');
@@ -115,6 +140,24 @@
   }
 
   onMount(() => {
+    if (parallax) {
+      const stop = character.subscribe((value) => {
+        if (hasAccess()) parallax.sync(value);
+      });
+      if (online) {
+        parallax.flushAccount = async () => {
+          await online.flush();
+          const status = get(online.status);
+          if (status.record && status.phase !== 'saved') throw new Error(status.message);
+        };
+        void online.loaded.then(() => online.flush());
+      }
+      return () => {
+        stop();
+        online?.dispose();
+        parallax.flushAccount = undefined;
+      };
+    }
     const unsubs = [watchBeyond20()];
     unsubs.push(broadcast.subscribe((msg) => console.log(`[Sheet] Broadcast received`, msg)));
     unsubs.push(
@@ -141,6 +184,7 @@
 
   function sendRollExternal(value: number, label: string, sides: DieValue[], values: number[]) {
     if (!hasAccess()) return;
+    if (parallax) return parallax.roll($character.name, label, sides, values);
     beyond20.roll($character.name, label, sides, values);
     if ($character.settings?.rollToBridge !== false) {
       broadcastRoll($character.name, value, label, sides, $character.name);
@@ -191,6 +235,7 @@
 
   function shareItem(item: Item) {
     if (!hasAccess()) return;
+    if (parallax) return parallax.card($character.name, item);
     beyond20.card($character.name, item);
     if ($character.settings?.rollToBridge !== false) broadcastItem(item, $character.name);
     if ($character.settings?.rollToDiscord) {
@@ -200,6 +245,7 @@
 
   function shareMagic(mag: MagicType) {
     if (!hasAccess()) return;
+    if (parallax) return parallax.card($character.name, mag);
     beyond20.card($character.name, mag);
     if ($character.settings?.rollToBridge !== false) broadcastMagic(mag, $character.name);
     if ($character.settings?.rollToDiscord) {
@@ -332,6 +378,7 @@
   }
 
   function isSharing() {
+    if (parallax) return parallax.supports('items-v1');
     return (
       $beyond20.enabled ||
       $character.settings?.rollToBridge !== false ||
@@ -357,21 +404,49 @@
       titleClass="text-rose-500"
       title={failedRoll.toString()}
     />
-    <SheetSettings allowBeyond20 bind:this={settingsDialog} bind:settings={$character.settings} />
+    {#if !parallax}<SheetSettings
+        allowBeyond20
+        bind:this={settingsDialog}
+        bind:settings={$character.settings}
+      />{/if}
     <PortraitEditor bind:this={portraitEditor} {owner} />
     <Roller onroll={(die) => showRoll([die])} />
   {/key}
 {/if}
-<SheetRecovery {cache} />
-<div class="absolute right-4 top-2.5 z-30">
-  {#if online && owner}
-    <SheetSyncStatus controller={online} {owner} id={data.id} {cache} />
-  {:else if !isEmpty($character)}
-    <LocalSheetStorage id={data.id} {cache} />
-  {:else}
-    <SiteMenu />
-  {/if}
-</div>
+{#if parallax && online && $sync}
+  <div class="flex flex-wrap items-center justify-center gap-2 p-2 text-sm" role="status">
+    {$sync.message}
+    {#if $sync.phase === 'error' || $sync.phase === 'dirty'}
+      <button type="button" class="underline" onclick={() => online?.flush()}>Retry save</button>
+    {:else if $sync.phase === 'conflict'}
+      <button type="button" class="underline" onclick={() => resolveConflict(false)}
+        >Download draft</button
+      >
+      {#if confirmReload}
+        <button type="button" class="underline" onclick={() => resolveConflict(true)}
+          >Discard edits and reload</button
+        >
+        <button type="button" class="underline" onclick={() => (confirmReload = false)}
+          >Cancel</button
+        >
+      {:else}
+        <button type="button" class="underline" onclick={() => (confirmReload = true)}
+          >Use online version</button
+        >
+      {/if}
+      {#if syncError}<span role="alert">{syncError}</span>{/if}
+    {/if}
+  </div>
+{:else if !world}<SheetRecovery {cache} />
+  <div class="absolute right-4 top-2.5 z-30">
+    {#if online && owner}
+      <SheetSyncStatus controller={online} {owner} id={data.id} {cache} />
+    {:else if !isEmpty($character)}
+      <LocalSheetStorage id={data.id} {cache} />
+    {:else}
+      <SiteMenu />
+    {/if}
+  </div>{/if}
 {#if $loadStatus}
   <div class="fixed inset-0 flex items-center justify-center z-50 bg-purple-500/10">
     <div
@@ -394,15 +469,15 @@
     ></div>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <div class="relative flex gap-2 items-center pr-12 md:pr-0 md:items-start">
-        <div>
-          <Button
-            size="icon"
-            icon="cog"
-            aria-label="Sheet settings"
-            title="Sheet settings"
-            onclick={openSettings}
-          />
-        </div>
+        {#if !parallax}<div>
+            <Button
+              size="icon"
+              icon="cog"
+              aria-label="Sheet settings"
+              title="Sheet settings"
+              onclick={openSettings}
+            />
+          </div>{/if}
         <div class="@container relative min-w-0 flex-1 text-center">
           <h1 class="text-[clamp(1.125rem,13.5cqw,2.25rem)] leading-10 font-title">
             Brighter Worlds
@@ -411,19 +486,19 @@
             >j</span
           >
         </div>
-        <div class="w-8 flex flex-col gap-2">
-          {#if $character.settings?.rollToDiscord}
-            <Icon icon="discord" />
-          {/if}
-          {#if $character.settings?.rollToBridge !== false}
-            <Icon icon="broadcast" />
-          {/if}
-        </div>
+        {#if !parallax}<div class="w-8 flex flex-col gap-2">
+            {#if $character.settings?.rollToDiscord}
+              <Icon icon="discord" />
+            {/if}
+            {#if $character.settings?.rollToBridge !== false}
+              <Icon icon="broadcast" />
+            {/if}
+          </div>{/if}
       </div>
       <Name
         bind:name={$character.name}
         bind:pronouns={$character.pronouns}
-        avatar={$character.avatar}
+        avatar={displayedPortrait($character.avatar, $actorPortrait)}
         onportrait={editPortrait}
         portraitPrompt={() => (hasAccess() ? characterImagePrompt($character) : undefined)}
       />
@@ -484,17 +559,19 @@
       />
       <Calling
         onroll={damage}
-        oncompanion={(abilityId) => {
-          if (hasAccess()) void companionPicker?.open(abilityId);
-        }}
-        companionHref={owner ? (id) => accountHref(id) : undefined}
+        oncompanion={parallax
+          ? undefined
+          : (abilityId) => {
+              if (hasAccess()) void companionPicker?.open(abilityId);
+            }}
+        companionHref={parallax ? null : owner ? (id) => accountHref(id) : undefined}
         calling={$character.calling}
         bind:abilities={$character.abilities}
         callingList={data.callings}
         enhancements={data.enhancements}
       >
         {#snippet companionNavigation()}
-          <CompanionBacklinks id={data.id} {owner} />
+          {#if !parallax}<CompanionBacklinks id={data.id} {owner} />{/if}
         {/snippet}
       </Calling>
       <EulogyNotes bind:notes={$character.notes} bind:eulogy={$character.eulogy} />
@@ -505,13 +582,14 @@
     This character could not be loaded. Your saved records have not been replaced.
   </p>
 {/if}
-<div class="text-center my-6 flex flex-col items-center">
-  <MenuLink href="/character/" icon="nav-characters">All Characters</MenuLink>
-</div>
-<CompanionPicker
-  bind:this={companionPicker}
-  characterId={data.id}
-  {owner}
-  abilities={$character.abilities}
-  onsave={linkCompanion}
-/>
+{#if !parallax}<div class="text-center my-6 flex flex-col items-center">
+    <MenuLink href="/character/" icon="nav-characters">All Characters</MenuLink>
+  </div>
+  <CompanionPicker
+    bind:this={companionPicker}
+    characterId={data.id}
+    {owner}
+    abilities={$character.abilities}
+    onsave={linkCompanion}
+  />
+{/if}

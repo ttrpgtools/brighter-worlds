@@ -1,5 +1,12 @@
-import { getAnkhResponse, redeemAnkhCompletion, requireAccount } from '$lib/server/ankh';
+import {
+  verifyEmbed,
+  bearer,
+  getAnkhResponse,
+  redeemAnkhCompletion,
+  requireAccount,
+} from '$lib/server/ankh';
 import { isHttpError, isRedirect, json, type Handle } from '@sveltejs/kit';
+import { parallaxHosts } from '$lib/bridge/hosts';
 import { building } from '$app/environment';
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -9,6 +16,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   event.locals.ankhCookies = new Map();
   event.locals.permissions = new Set();
   const path = event.url.pathname;
+  if (path.startsWith('/parallax/')) {
+    const response = await resolve(event);
+    response.headers.set('Cache-Control', 'no-store');
+    response.headers.set('Referrer-Policy', 'no-referrer');
+    response.headers.set('Content-Security-Policy', 'frame-ancestors ' + parallaxHosts.join(' '));
+    return response;
+  }
   const authRoute = /^\/auth\/(login|signup|logout)\/?$/.test(path);
   const transferRoute = /^\/migrate\/?$/.test(path);
   const api = path.startsWith('/api/');
@@ -20,8 +34,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   try {
     if (event.request.method === 'GET' && !api && !authRoute) await redeemAnkhCompletion(event);
     // Local recovery must not wait for account verification, even with an existing cookie.
-    if (!authRoute && !transferRoute) {
-      await getAnkhResponse(event);
+    // Ankh validates the one-time grant or rotated predecessor in the exchange itself.
+    const exchange =
+      event.request.method === 'POST' && ['/api/embed/redeem', '/api/embed/renew'].includes(path);
+    if (!authRoute && !transferRoute && !exchange) {
+      if (api && event.request.headers.has('Authorization'))
+        await verifyEmbed(event, bearer(event));
+      else await getAnkhResponse(event);
       if (api && path !== '/api/session') requireAccount(event);
     }
     const response = await resolve(event);

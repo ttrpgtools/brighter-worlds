@@ -64,7 +64,7 @@
       title="Edit character portrait"
       onclick={clickPortrait}
       class={[
-        'relative m-2 size-16 shrink-0 self-center overflow-hidden rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-200 focus-visible:outline-2 focus-visible:outline-purple-500',
+        'relative m-2 size-16 shrink-0 self-center overflow-hidden rounded-md bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-200 focus-visible:outline-2 focus-visible:outline-purple-500',
         (!avatar || avatar === failedAvatar) &&
           'transition-colors hover:bg-purple-200 dark:hover:bg-purple-800',
       ]}

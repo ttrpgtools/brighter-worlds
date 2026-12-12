@@ -63,9 +63,9 @@ export function createAccountSession(fetcher: typeof fetch = fetch) {
       })),
   };
 }
-export type AccountSession = ReturnType<typeof createAccountSession>;
-export function provideAccountSession() {
-  const value = createAccountSession();
+export type AccountSession = ReturnType<typeof createAccountSession> & { fetcher?: typeof fetch };
+export function provideAccountSession(fetcher?: typeof fetch) {
+  const value = { ...createAccountSession(fetcher), fetcher };
   setContext(KEY, value);
   return value;
 }

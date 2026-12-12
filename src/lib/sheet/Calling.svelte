@@ -27,7 +27,7 @@
     abilities: Ability[];
     callingList: Calling[];
     enhancements: CallingEnhancements[];
-    companionHref?: (id: string) => string;
+    companionHref?: ((id: string) => string) | null;
     companionNavigation?: Snippet;
     onroll?: (data: { dice: DieRollSet; name: string }) => void;
     oncompanion?: (abilityId?: string) => void;
@@ -148,7 +148,7 @@
                 </RollSelector>{/if}
             </div>
           </div>
-          {#if ability.companionSheetId}
+          {#if ability.companionSheetId && companionHref !== null}
             <Button
               variant="link"
               size="tight"

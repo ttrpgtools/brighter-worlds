@@ -6,7 +6,7 @@ export async function uploadImage(
   file: File,
   session: AccountSession,
   expectedOwner?: string | null,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = session.fetcher ?? fetch,
 ) {
   const invalid = imageFileError(file);
   if (invalid) throw new Error(invalid);

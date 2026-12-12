@@ -46,16 +46,18 @@
     starting = true;
     error = '';
     try {
-      const destination = await resolveCreationStorage(
-        storageChoice,
-        page.url.searchParams,
-        session,
-      );
-      const embedded = isEmbeddedCreation(
-        page.url.searchParams,
-        browser && window.parent !== window,
-      );
-      builder.configure(destination.storage, destination.owner, embedded);
+      if (!builder.world) {
+        const destination = await resolveCreationStorage(
+          storageChoice,
+          page.url.searchParams,
+          session,
+        );
+        const embedded = isEmbeddedCreation(
+          page.url.searchParams,
+          browser && window.parent !== window,
+        );
+        builder.configure(destination.storage, destination.owner, embedded);
+      }
       track(`start wizard: ${calling.name}`);
       wizard.send('setCalling', calling, data.spells, data.rituals);
     } catch (caught) {
@@ -66,7 +68,7 @@
   }
 </script>
 
-<HomeLink />
+{#if !builder.world}<HomeLink />{/if}
 <div class="max-w-prose text-center mb-4 text-2xl font-subtitle">
   Find your Calling adventurer! What drives you forward?
 </div>
@@ -75,7 +77,7 @@
   access to a Grimoire). These Callings define the things that put you ahead of the pack, give you
   an extra edge or let you break the rules.
 </div>
-<CreationStorage bind:value={storageChoice} disabled={starting} />
+{#if !builder.world}<CreationStorage bind:value={storageChoice} disabled={starting} />{/if}
 {#if error}<p role="alert" class="mb-4 text-red-700 dark:text-red-300">{error}</p>{/if}
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6 max-w-7xl">
   {#each data.list as calling (calling.id)}
@@ -83,12 +85,14 @@
       {calling}
       onclick={() => startWizard(calling)}
       disabled={starting}
-      companionHref={calling.id === 'calling-animals-companion'
-        ? companionURL('calling-animal')
-        : calling.id === 'calling-witch'
-          ? companionURL('calling-witch-familiar')
-          : undefined}
+      companionHref={builder.world
+        ? undefined
+        : calling.id === 'calling-animals-companion'
+          ? companionURL('calling-animal')
+          : calling.id === 'calling-witch'
+            ? companionURL('calling-witch-familiar')
+            : undefined}
     />
   {/each}
 </div>
-<MenuLink href="/" icon="logo-leaf">Home</MenuLink>
+{#if !builder.world}<MenuLink href="/" icon="logo-leaf">Home</MenuLink>{/if}
