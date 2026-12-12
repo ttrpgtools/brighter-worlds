@@ -3,7 +3,7 @@
   import Button from '$lib/ui/button.svelte';
   import DialogBase from '$lib/DialogBase.svelte';
   import SaveOnline from '$lib/SaveOnline.svelte';
-  import StorageMenu from '$lib/StorageMenu.svelte';
+  import SiteMenu from '$lib/SiteMenu.svelte';
   import MenuAction from '$lib/MenuAction.svelte';
   import type { AccountSheet } from '$lib/data/account-persistence';
   import { accountBundle, accountKey, cacheAccountGraph } from '$lib/data/account-persistence';
@@ -122,8 +122,7 @@
 
 <svelte:window ononline={() => perform(saveGroup)} />
 
-<StorageMenu
-  icon="cloud"
+<SiteMenu
   label="Account sheet"
   message={$status.accessible ? error || $status.message : $status.message}
   phase={$status.accessible && error ? 'error' : $status.phase}
@@ -198,7 +197,7 @@
         }}
       />{/if}
   {/if}
-</StorageMenu>
+</SiteMenu>
 {#if $status.accessible}<SaveOnline
     bind:this={duplicate}
     {id}

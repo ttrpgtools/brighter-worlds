@@ -149,7 +149,7 @@
       {#if !options.length && !removalOnly}<p>
           No animal companions or familiars are saved here yet. Create one in {owner
             ? 'this account'
-            : 'this browser'}, or copy it here using its storage menu, then reopen the picker.
+            : 'this browser'}, or copy it here using its menu, then reopen the picker.
         </p>{/if}
       {#if current?.companionSheetId}<p class="text-sm text-gray-600 dark:text-gray-300">
           Replacing this link keeps the previous companion in your character library.

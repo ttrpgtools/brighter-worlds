@@ -160,6 +160,10 @@ it('retries only one empty ticket, and never retries an RPC failure', async () =
   ).rejects.toMatchObject({ status: 303 });
   expect(auth.createAnonymousSession).toHaveBeenCalledOnce();
   expect(auth.createLoginTicket).toHaveBeenCalledTimes(2);
+  expect(auth.createLoginTicket).toHaveBeenLastCalledWith(
+    expect.any(String),
+    'https://brighterworlds.app/character',
+  );
   const failed = authService();
   failed.createLoginTicket.mockRejectedValue(new Error('rate limited'));
   await expect(
@@ -214,7 +218,10 @@ it('allows a denied account to start auth or sign out without a verification loo
   const ev = event('/auth/logout', { auth, method: 'POST', token: 'old' });
   const response = await run(ev, async () => createAnkhLogoutRedirect(ev));
   expect(response.status).toBe(303);
-  expect(auth.createLogoutTicket).toHaveBeenCalledWith('old', 'https://brighterworlds.app/account');
+  expect(auth.createLogoutTicket).toHaveBeenCalledWith(
+    'old',
+    'https://brighterworlds.app/character',
+  );
   expect(ev.cookies.get('ankh-session')).toBeUndefined();
   expect(auth.verifySession).not.toHaveBeenCalled();
 });

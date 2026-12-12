@@ -187,7 +187,7 @@ export async function createAnkhRedirect(
 ): Promise<never> {
   const service = requireAuthService(event);
   const returnTo = new URL(
-    normalizeLocalReturnTo(event, event.url.searchParams.get('returnTo') ?? '/account'),
+    normalizeLocalReturnTo(event, event.url.searchParams.get('returnTo')),
     event.url.origin,
   ).href;
   let ticket: string;
@@ -266,7 +266,7 @@ export async function createAnkhLogoutRedirect(event: RequestEvent): Promise<nev
     if (!name) unavailable();
     const token = event.cookies.get(name);
     ticket = token
-      ? await service.createLogoutTicket(token, new URL('/account', event.url.origin).href)
+      ? await service.createLogoutTicket(token, new URL('/character', event.url.origin).href)
       : undefined;
     // Create the logout ticket before deleting the host-local cookie.
     applyCookie(event, { method: 'delete', name, value: '', options: { path: '/' } });
@@ -275,7 +275,7 @@ export async function createAnkhLogoutRedirect(event: RequestEvent): Promise<nev
   }
   redirect(
     303,
-    ticket ? `${publicAnkh(event)}/logout?ticket=${encodeURIComponent(ticket)}` : '/account',
+    ticket ? `${publicAnkh(event)}/logout?ticket=${encodeURIComponent(ticket)}` : '/character',
   );
 }
 export function accountSummary(event: RequestEvent) {
@@ -296,6 +296,6 @@ export function accountSummary(event: RequestEvent) {
     reason: failure?.code === 'application_access_denied' ? failure.reason : undefined,
     accessUnavailable: failure?.status === 503,
     storageConfigured: !!event.platform?.env.STORE,
-    accountUrl: `${publicAnkh(event)}/account?app=bwo&returnTo=${encodeURIComponent(new URL('/account', event.url.origin).href)}`,
+    accountUrl: `${publicAnkh(event)}/account?app=bwo&returnTo=${encodeURIComponent(new URL('/character', event.url.origin).href)}`,
   };
 }

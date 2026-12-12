@@ -22,6 +22,7 @@
   import Roller from '$lib/sheet/Roller.svelte';
   import { broadcast, broadcastItem, broadcastMagic, broadcastRoll } from '$lib/data/channel-child';
   import type { Calling as CallingData, CallingEnhancements } from '$lib/types';
+  import SiteMenu from '$lib/SiteMenu.svelte';
   import LocalSheetStorage from '$lib/LocalSheetStorage.svelte';
   import SheetSyncStatus from '$lib/SheetSyncStatus.svelte';
   import { createAccountSheet } from '$lib/data/account-persistence';
@@ -347,11 +348,13 @@
   {/key}
 {/if}
 <SheetRecovery {cache} />
-<div class="absolute right-24 top-2 z-30">
+<div class="absolute right-4 top-2.5 z-30">
   {#if online && owner}
     <SheetSyncStatus controller={online} {owner} id={data.id} {cache} />
   {:else if !isEmpty($character)}
     <LocalSheetStorage id={data.id} {cache} />
+  {:else}
+    <SiteMenu />
   {/if}
 </div>
 {#if $loadStatus}
@@ -368,17 +371,27 @@
   <p class="p-6 text-center">Sign in to this sheet’s account to open its cached draft.</p>
 {:else if !isEmpty($character)}
   <div
-    class="relative flex flex-col justify-start overflow-hidden dark:bg-gray-800 pt-14 pb-10 px-4 gap-4"
+    class="relative flex flex-col justify-start overflow-hidden dark:bg-gray-800 pt-2 pb-10 px-4 gap-4"
   >
     <!-- <img src="/img/beams.jpg" alt="" class="absolute top-1/2 left-1/2 max-w-none -translate-x-1/2 -translate-y-1/2" width="1308" /> -->
     <div
-      class="absolute inset-0 bg-[url(/img/grid.svg)] dark:invert bg-center mask-[linear-gradient(180deg,white,rgba(255,255,255,0))]"
+      class="pointer-events-none absolute inset-0 bg-[url(/img/grid.svg)] dark:invert bg-center mask-[linear-gradient(180deg,white,rgba(255,255,255,0))]"
     ></div>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div class="flex gap-2 items-center md:items-start">
-        <div><Button size="icon" icon="cog" onclick={openSettings} /></div>
-        <div class="relative justify-self-center text-center grow">
-          <h1 class="text-4xl font-title">Brighter Worlds</h1>
+      <div class="relative flex gap-2 items-center pr-12 md:pr-0 md:items-start">
+        <div>
+          <Button
+            size="icon"
+            icon="cog"
+            aria-label="Sheet settings"
+            title="Sheet settings"
+            onclick={openSettings}
+          />
+        </div>
+        <div class="@container relative min-w-0 flex-1 text-center">
+          <h1 class="text-[clamp(1.125rem,13.5cqw,2.25rem)] leading-10 font-title">
+            Brighter Worlds
+          </h1>
           <span class="md:block font-symbol text-6xl hidden h-4 relative -top-6 text-purple-500"
             >j</span
           >

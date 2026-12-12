@@ -16,7 +16,7 @@
   <h1 class="font-title text-3xl">TTRPG Tools account</h1>
   <p>
     Create local characters in this browser or account characters you can open on other devices.
-    Existing local sheets stay local until you choose Save online from their storage menu.
+    Existing local sheets stay local until you choose Save online from the menu on the sheet.
   </p>
   {#if account.state === 'unconfigured' || account.state === 'unavailable'}
     <p role="status">

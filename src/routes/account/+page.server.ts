@@ -1,4 +1,5 @@
-import { accountSummary } from '$lib/server/ankh';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-export const load: PageServerLoad = accountSummary;
+
 export const prerender = false;
+export const load: PageServerLoad = () => redirect(307, '/character');

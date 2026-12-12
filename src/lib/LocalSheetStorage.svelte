@@ -1,5 +1,5 @@
 <script lang="ts">
-  import StorageMenu from '$lib/StorageMenu.svelte';
+  import SiteMenu from '$lib/SiteMenu.svelte';
   import MenuAction from '$lib/MenuAction.svelte';
   import SaveOnline from '$lib/SaveOnline.svelte';
   import type { SheetCache } from '$lib/data/sheet-manager';
@@ -23,7 +23,7 @@
   }
 </script>
 
-<StorageMenu icon="desktop" label="Local sheet" message="Stored in this browser">
+<SiteMenu label="Local sheet" message="Stored in this browser">
   <MenuAction
     icon="cloud"
     label="Save online…"
@@ -38,7 +38,7 @@
       void exportFile();
     }}
   />
-</StorageMenu>
+</SiteMenu>
 <SaveOnline bind:this={saveDialog} {id} {cache} hideTrigger />
 <DialogBase bind:this={notice} title="Character backup" titleClass="font-title text-3xl"
   ><p class="mt-4" role="alert">{error}</p></DialogBase

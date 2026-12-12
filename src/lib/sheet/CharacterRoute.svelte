@@ -2,6 +2,7 @@
   import { onMount, type ComponentProps } from 'svelte';
   import { resolve } from '$app/paths';
   import { goto } from '$app/navigation';
+  import SiteMenu from '$lib/SiteMenu.svelte';
   import CharacterSheet from './CharacterSheet.svelte';
   import { readPromotion } from '$lib/data/account-promotion';
   import { getAccountSession, canReadAccount } from '$lib/data/account-session';
@@ -62,13 +63,17 @@
   });
 </script>
 
+{#if !ready || (data.storage === 'account' && !accessible)}
+  <div class="absolute top-2 right-4 z-30"><SiteMenu /></div>
+{/if}
+
 {#if data.storage === 'account'}
   {#if ready && accessible && identity}
     {#key `${identity.owner}:${identity.epoch}:${data.id}`}
       <CharacterSheet data={{ ...data, owner: identity.owner }} />
     {/key}
   {:else}
-    <div class="p-8 space-y-4">
+    <div class="p-8 pr-16 space-y-4">
       <p role={error || ready ? 'alert' : 'status'}>
         {error ||
           (ready
@@ -77,7 +82,7 @@
       </p>
       {#if !checking}
         <button type="button" class="btn" onclick={openAccount}>Open for current account</button>
-        <a href={resolve('/account')}>Account and sign in</a>
+        <a href={resolve('/character')}>Your characters</a>
       {/if}
     </div>
   {/if}
