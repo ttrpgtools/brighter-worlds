@@ -4,6 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <script>
+      for (const event of ['Beyond20_Loaded', 'Beyond20_NewSettings']) {
+        document.addEventListener(event, () => {
+          document.documentElement.setAttribute('data-beyond20-loaded', '');
+        });
+      }
       const mode = window.localStorage.getItem('dark-mode');
       const isDark = (mode) =>
         mode === 'dark' ||

@@ -13,8 +13,13 @@ export function rolls(sides: number, count = 5) {
   return Array.from(Array(count), () => roller(browserCrypto));
 }
 
+export function rollPool(dice: number[]) {
+  const values = dice.map(roll);
+  return { values, total: Math.max(0, ...values) };
+}
+
 export function bestRoll(dice: number[]) {
-  return dice.reduce((p, c) => Math.max(roll(c), p), 0);
+  return rollPool(dice).total;
 }
 
 function parseFactor(factor: string) {

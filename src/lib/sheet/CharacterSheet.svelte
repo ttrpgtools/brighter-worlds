@@ -2,7 +2,9 @@
   import DiceDialog from '$lib/DiceDialog.svelte';
   import SheetRecovery from '$lib/SheetRecovery.svelte';
   import { isEmpty } from '$lib/types';
-  import { bestRoll } from '$lib/rolling/roll';
+  import { watchBeyond20 } from '$lib/bridge/notifications';
+  import { beyond20 } from '$lib/bridge/beyond20';
+  import { rollPool } from '$lib/rolling/roll';
   import Name from '$lib/sheet/Name.svelte';
   import type { Attr, DamageDetails, DieMod, DieValue, Item, Magic as MagicType } from '$lib/types';
   import Attribute from '$lib/sheet/Attribute.svelte';
@@ -113,7 +115,7 @@
   }
 
   onMount(() => {
-    const unsubs: (() => void)[] = [];
+    const unsubs = [watchBeyond20()];
     unsubs.push(broadcast.subscribe((msg) => console.log(`[Sheet] Broadcast received`, msg)));
     unsubs.push(
       registerForRollCall((here) =>
@@ -137,8 +139,9 @@
     };
   });
 
-  function sendRollExternal(value: number, label: string, sides: DieValue[]) {
+  function sendRollExternal(value: number, label: string, sides: DieValue[], values: number[]) {
     if (!hasAccess()) return;
+    beyond20.roll($character.name, label, sides, values);
     if ($character.settings?.rollToBridge !== false) {
       broadcastRoll($character.name, value, label, sides, $character.name);
       //broadcast.set({id: $character.id, name: $character.name, type: 'roll', dice: sides, result: best, label});
@@ -158,14 +161,14 @@
   async function showRoll(
     sides: DieValue[],
     label: string = '',
-    rollValue?: number,
+    result?: ReturnType<typeof rollPool>,
     titleClass = '',
   ) {
     if (!hasAccess()) return;
-    if (rollValue == null && sides.length === 0) return;
-    const best = rollValue ?? bestRoll(sides);
+    if (result == null && sides.length === 0) return;
+    const { total: best, values } = result ?? rollPool(sides);
     label = label || `d${sides}`;
-    sendRollExternal(best, label, sides);
+    sendRollExternal(best, label, sides, values);
     await dice?.show(`${best}`, sides, label, titleClass);
     console.log(`${label} =`, best);
     return best;
@@ -177,8 +180,8 @@
     const label = dice.length
       ? `${stat} Save`
       : `${stat} Save (automatic failure: Attribute at zero)`;
-    const value = bestRoll(dice);
-    showRoll(dice, label, value, value >= SAVE_GOAL ? 'text-emerald-500' : 'text-rose-500');
+    const result = rollPool(dice);
+    showRoll(dice, label, result, result.total >= SAVE_GOAL ? 'text-emerald-500' : 'text-rose-500');
   }
 
   function damage(ev: { dice: DieValue[]; name: string }) {
@@ -188,6 +191,7 @@
 
   function shareItem(item: Item) {
     if (!hasAccess()) return;
+    beyond20.card($character.name, item);
     if ($character.settings?.rollToBridge !== false) broadcastItem(item, $character.name);
     if ($character.settings?.rollToDiscord) {
       sendItemToDiscord(item, $character.settings.discordWebhook);
@@ -196,6 +200,7 @@
 
   function shareMagic(mag: MagicType) {
     if (!hasAccess()) return;
+    beyond20.card($character.name, mag);
     if ($character.settings?.rollToBridge !== false) broadcastMagic(mag, $character.name);
     if ($character.settings?.rollToDiscord) {
       sendMagicToDiscord(mag, $character.settings.discordWebhook, $character.name);
@@ -223,8 +228,8 @@
         await dice?.show(`Cast`, [], name);
       }
     } else {
-      const wilSave = bestRoll([$character.wil.current]);
-      if (wilSave >= SAVE_GOAL) {
+      const wilSave = rollPool([$character.wil.current]);
+      if (wilSave.total >= SAVE_GOAL) {
         await showRoll([$character.wil.current], 'WIL Save Success!', wilSave, 'text-emerald-500');
         if (!hasAccess(epoch)) return;
         if (rolledDice.length) {
@@ -233,8 +238,13 @@
           await dice?.show(`Cast`, [], name);
         }
       } else {
-        failedRoll = wilSave;
-        sendRollExternal(wilSave, 'WIL Save Failed', [$character.wil.current]);
+        failedRoll = wilSave.total;
+        sendRollExternal(
+          wilSave.total,
+          'WIL Save Failed',
+          [$character.wil.current],
+          wilSave.values,
+        );
         const loss = loseAttributeStep($character.wil.current, $character.statuses);
         $character.wil.current = loss.die;
         $character.statuses = loss.statuses;
@@ -295,6 +305,7 @@
         save.save,
         `${type.toUpperCase()} Direct Damage Save against ${save.dd}.`,
         save.dice,
+        save.values,
       );
     }
     console.log(`Take Damage Result Dice`, results.dice);
@@ -321,7 +332,11 @@
   }
 
   function isSharing() {
-    return $character.settings?.rollToBridge !== false || $character.settings?.rollToDiscord;
+    return (
+      $beyond20.enabled ||
+      $character.settings?.rollToBridge !== false ||
+      $character.settings?.rollToDiscord
+    );
   }
 </script>
 
@@ -342,7 +357,7 @@
       titleClass="text-rose-500"
       title={failedRoll.toString()}
     />
-    <SheetSettings bind:this={settingsDialog} bind:settings={$character.settings} />
+    <SheetSettings allowBeyond20 bind:this={settingsDialog} bind:settings={$character.settings} />
     <PortraitEditor bind:this={portraitEditor} {owner} />
     <Roller onroll={(die) => showRoll([die])} />
   {/key}
@@ -455,7 +470,7 @@
         onroll={cast}
         castable
         oncast={cast}
-        type={'spell'}
+        type="spell"
         isSharing={isSharing()}
         onshare={shareMagic}
       />
@@ -463,7 +478,7 @@
         title="Rituals"
         bind:magicList={$character.rituals}
         onroll={damage}
-        type={'ritual'}
+        type="ritual"
         isSharing={isSharing()}
         onshare={shareMagic}
       />

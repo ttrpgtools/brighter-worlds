@@ -1,4 +1,4 @@
-import { bestRoll } from '$lib/rolling/roll';
+import { rollPool } from '$lib/rolling/roll';
 import type { DamageForm, DamageDetails, DamageResults } from '$lib/types';
 import { status } from '$lib/const';
 import { getModDiceSet } from '$lib/rolling/modifier';
@@ -66,8 +66,8 @@ export function calculateDamage(
           if (!form.overflow) remaining = 0;
         } else {
           const dice = getModDiceSet(die, character.mod);
-          const save = bestRoll(dice);
-          result.saves.push({ dice, save, dd: remaining });
+          const { total: save, values } = rollPool(dice);
+          result.saves.push({ dice, values, save, dd: remaining });
           result.dice = dice;
           const wounded = save <= remaining;
           if (wounded) wound();

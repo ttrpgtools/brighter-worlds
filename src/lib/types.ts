@@ -241,7 +241,7 @@ export interface DamageResults {
   grit?: number;
   die?: DieValue | 0;
   statuses?: Set<string>;
-  saves: { dice: DieValue[]; save: number; dd: number }[];
+  saves: { dice: DieValue[]; values: number[]; save: number; dd: number }[];
 }
 
 export interface MultiValueOption {

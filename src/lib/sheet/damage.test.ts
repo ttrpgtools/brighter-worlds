@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attr, DamageDetails, DamageForm } from '$lib/types';
-import { bestRoll } from '$lib/rolling/roll';
+import { rollPool } from '$lib/rolling/roll';
 import { calculateDamage, parseDamage } from './damage';
 
-vi.mock('$lib/rolling/roll', () => ({ bestRoll: vi.fn() }));
-const roll = vi.mocked(bestRoll);
+vi.mock('$lib/rolling/roll', () => ({ rollPool: vi.fn() }));
+const roll = vi.mocked(rollPool);
 const character = (overrides: Partial<DamageDetails> = {}): DamageDetails => ({
   armor: 0,
   grit: 0,
@@ -23,7 +23,7 @@ const hit = (damage: string, overrides: Partial<DamageForm> = {}): DamageForm =>
 
 beforeEach(() => {
   roll.mockReset();
-  roll.mockImplementation((dice) => Math.max(...dice));
+  roll.mockImplementation((dice) => ({ total: Math.max(...dice), values: dice }));
 });
 
 describe('independent attacks and Direct Damage Saves', () => {
@@ -40,12 +40,12 @@ describe('independent attacks and Direct Damage Saves', () => {
   it('subtracts Armor per attack and consumes the remaining Grit in order', () => {
     const result = calculateDamage(character({ armor: 1, grit: 5 }), hit('4 4'))!;
     expect(result.grit).toBe(0);
-    expect(result.saves).toEqual([{ dice: [6], dd: 1, save: 6 }]);
+    expect(result.saves).toEqual([{ dice: [6], values: [6], dd: 1, save: 6 }]);
     expect(result.die).toBeUndefined();
   });
 
   it('uses the reduced Attribute on the next attack', () => {
-    roll.mockReturnValueOnce(2);
+    roll.mockReturnValueOnce({ total: 2, values: [2] });
     const result = calculateDamage(character(), hit('3 4'))!;
     expect(result.die).toBe(0);
     expect(result.statuses).toContain('incapacitated');
@@ -53,7 +53,7 @@ describe('independent attacks and Direct Damage Saves', () => {
   });
 
   it('a tie on a Direct Damage Save causes a Wound', () => {
-    roll.mockReturnValue(3);
+    roll.mockReturnValue({ total: 3, values: [3] });
     expect(calculateDamage(character(), hit('3'))?.die).toBe(4);
   });
 
@@ -94,7 +94,7 @@ describe('overflow and zero Attributes', () => {
   it('saves against the overflow on the newly reduced Attribute', () => {
     const result = calculateDamage(character({ dice: { str: 8, dex: 6, wil: 6 } }), hit('10'))!;
     expect(result.die).toBe(6);
-    expect(result.saves).toEqual([{ dice: [6], save: 6, dd: 2 }]);
+    expect(result.saves).toEqual([{ dice: [6], values: [6], save: 6, dd: 2 }]);
   });
 
   it('reaching exactly zero incapacitates, while further overflow kills', () => {

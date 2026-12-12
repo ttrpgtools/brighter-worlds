@@ -33,7 +33,9 @@ vi.mock('$lib/data/sheet-manager', async (original) => ({
 }));
 vi.mock('$lib/data/channel-child', () => ({ broadcastRoll: view.broadcastRoll }));
 vi.mock('$lib/util/discord', () => ({ sendToDiscord: view.sendToDiscord }));
-vi.mock('$lib/rolling/roll', () => ({ bestRoll: () => 4 }));
+vi.mock('$lib/rolling/roll', () => ({
+  rollPool: (dice: number[]) => ({ total: 4, values: dice.map(() => 4) }),
+}));
 vi.mock('$lib/DiceDialog.svelte', () => ({ default: view.empty }));
 vi.mock('$lib/ChoiceDialog.svelte', () => ({ default: view.empty }));
 vi.mock('$lib/SheetRecovery.svelte', () => ({ default: view.empty }));
